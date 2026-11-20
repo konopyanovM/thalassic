@@ -47,6 +47,7 @@ const meta: Meta<Calendar> = {
     showViewSwitcher: true,
     compact: 'auto',
     squareCells: false,
+    fitHeight: false,
     swipeNavigation: false,
     peekWeeks: 0,
     ariaLabel: 'Calendar',
@@ -177,6 +178,64 @@ export const GridLines: Story = {
   }),
 };
 
+/**
+ * With the enclosing border dropped, the line under the weekday headings can stay on its own:
+ * `--tls-calendar-line-weekdays`, which otherwise follows the outer line.
+ */
+export const WeekdaysLine: Story = {
+  render: args => ({
+    props: args,
+    template: `
+      <tls-calendar
+        ${argsToTemplate(args)}
+        style="
+          --tls-calendar-line-outer: none;
+          --tls-calendar-line-weekdays: 1px solid var(--color-outline-variant);
+        "
+      />
+    `,
+  }),
+};
+
+/**
+ * The month fills a host of fixed height instead of growing to its events: each day shows as
+ * many bars as its share of the height holds and counts the rest in "+N more". Resize the
+ * canvas to watch the bars per day follow the room.
+ */
+export const FitHeight: Story = {
+  args: { fitHeight: true },
+  render: args => ({
+    props: args,
+    template: `<tls-calendar ${argsToTemplate(args)} style="height: 520px" />`,
+  }),
+};
+
+/**
+ * Day cells take their fill and the size of their numbers from custom properties, so a grid can
+ * sit straight on the page with larger numbers: `--tls-calendar-day-background`,
+ * `--tls-calendar-outside-background`, `--tls-calendar-outside-color`,
+ * `--tls-calendar-day-number-size` and `--tls-calendar-day-number-font-size`.
+ */
+export const DaySurface: Story = {
+  render: args => ({
+    props: args,
+    template: `
+      <tls-calendar
+        ${argsToTemplate(args)}
+        style="
+          --tls-calendar-line-horizontal: none;
+          --tls-calendar-line-vertical: none;
+          --tls-calendar-line-outer: none;
+          --tls-calendar-day-background: transparent;
+          --tls-calendar-outside-background: transparent;
+          --tls-calendar-day-number-size: 34px;
+          --tls-calendar-day-number-font-size: var(--font-label-large-size);
+        "
+      />
+    `,
+  }),
+};
+
 /** Header suppressed entirely, leaving the surrounding page to own the calendar's chrome. */
 export const HeadlessHeader: Story = {
   args: { showHeader: false },
@@ -221,4 +280,24 @@ export const CustomEventTemplate: Story = {
       </tls-calendar>
     `,
   }),
+};
+
+const MARKED_EVENTS: CalendarEvent[] = [
+  { id: 'm1', title: 'Done', start: addDays(monthStart, 3), color: 'success' },
+  { id: 'm2', title: 'Planned', start: addDays(monthStart, 3), color: 'primary', marker: 'ring' },
+  { id: 'm3', title: 'Overdue', start: addDays(monthStart, 5), color: 'warning', marker: 'triangle' },
+  { id: 'm4', title: 'Set aside', start: addDays(monthStart, 6), color: 'secondary', marker: 'dash' },
+];
+
+/**
+ * A selected day takes the fill and today steps back to a ring; marker shapes tell kinds of
+ * event apart in the dense layout without leaning on colour.
+ */
+export const SelectedDateAndMarkers: Story = {
+  args: {
+    compact: true,
+    events: MARKED_EVENTS,
+    selectedDate: addDays(monthStart, 5),
+    markersLabel: (events: CalendarEvent[]) => events.map(event => event.title).join(', '),
+  },
 };

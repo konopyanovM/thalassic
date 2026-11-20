@@ -19,11 +19,14 @@
 // a field opens, a dialog, a drawer, a sheet. In light mode its shadow lifts
 // it, so it shares the brightest surface with the panels it covers. In dark
 // mode a shadow has nothing to darken and tells nothing apart, so the layer
-// takes the next container up and reads as nearer by its tone.
+// reads as nearer by its tone alone — and since it most often opens over a
+// panel rather than the bare page, it takes the highest container, a clear
+// step above the panel's rather than the adjacent one, which leaves the two
+// nearly indistinguishable.
 :root {
   --surface-overlay: var(--color-surface-container-lowest);
 }
 
 .tls-dark {
-  --surface-overlay: var(--color-surface-container-high);
+  --surface-overlay: var(--color-surface-container-highest);
 }

@@ -116,6 +116,13 @@ export class Calendar {
    */
   public readonly squareCells: InputSignal<boolean> = input<boolean>(false);
   /**
+   * Whether the month grid fills the height its host is given rather than growing to its
+   * events: the weeks share that height, and each day shows as many event bars as fit,
+   * counting the rest in its "+N more" — never more than `maxEventsPerDay`. Needs a host
+   * with a definite height; without one the rows settle at their smallest.
+   */
+  public readonly fitHeight: InputSignal<boolean> = input<boolean>(false);
+  /**
    * Whether a vertical touch swipe over the month grid pages the calendar — up to the next
    * month, down to the previous. Off by default: the gesture claims vertical pans from the
    * browser, so it belongs only on a grid that is not itself inside something it must scroll.
@@ -135,6 +142,19 @@ export class Calendar {
   > = input(NO_PEEK_WEEKS, { transform: resolvePeekWeeks });
   /** Accessible name forwarded to the active view's grid. */
   public readonly ariaLabel = input<string | undefined>(undefined);
+  /**
+   * The selected day, drawn and exposed as selected in the month grid. While null — the default —
+   * nothing is selected and the grid exposes no selection at all. Picking a day only emits
+   * `dateSelect`; the consumer decides whether that moves the selection.
+   */
+  public readonly selectedDate: InputSignal<Date | null> = input<Date | null>(null);
+  /**
+   * Replaces the spoken summary of a day's markers in the dense month layout ("3 events") with the
+   * consumer's own sentence for that day's events, so the marks can say what they mean.
+   */
+  public readonly markersLabel = input<((events: CalendarEvent[]) => string) | undefined>(
+    undefined,
+  );
 
   // Outputs
   public readonly eventSelect: OutputEmitterRef<CalendarEvent> = output<CalendarEvent>();

@@ -4,6 +4,7 @@ import {
   ChangeDetectorRef,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -16,7 +17,8 @@ import {
   Signal,
   TemplateRef,
   untracked,
-  viewChild
+  viewChild,
+  viewChildren
 } from '@angular/core';
 import { Grid, GridCell, GridRow } from '@angular/aria/grid';
 import {
@@ -28,7 +30,6 @@ import {
   isSameMonth
 } from 'date-fns';
 import { LOCALE_CONFIG, localeFormatOptions } from '../../abstract/locale';
-import { color } from '../../types';
 import { NOW_REFRESH_INTERVAL_MS } from '../../constants';
 import { createDaySignal, createNowSignal, rotateWeekDays } from '../../utils';
 import { RippleDirective } from '../ripple';
@@ -36,6 +37,7 @@ import { assignWeekLanes } from './assign-week-lanes';
 import { buildMonthScrollPlan, MonthScrollPlan } from './build-month-scroll-plan';
 import { buildMonthWindow, MonthWindow } from './build-month-window';
 import { CalendarEventItem } from './calendar-event';
+import { fitLanes } from './fit-lanes';
 import {
   DAY_NUMBER_FORMAT,
   DAYS_PER_WEEK,
@@ -63,10 +65,13 @@ interface MonthDay {
   dayNumber: string;
   inCurrentMonth: boolean;
   isToday: boolean;
+  isSelected: boolean;
   hiddenCount: number;
   /** How many events cover the day in total, however the layout chooses to present them. */
   eventCount: number;
   markers: MonthDayMarker[];
+  /** What the day's markers say to assistive technology, the only textual form they have. */
+  markersLabel: string;
   /** Built with the cell so a template slot is not handed a fresh object on every check. */
   context: CalendarDayContext;
 }
@@ -93,6 +98,7 @@ interface MonthWeek {
   host: {
     class: 'tls-calendar-month-view',
     '[class.tls-calendar-month-view--square]': 'squareCells()',
+    '[class.tls-calendar-month-view--fit]': 'fitHeight()',
     '[class.tls-calendar-month-view--peek]': 'peekWeeks().before + peekWeeks().after > 0',
     '[style.--tls-calendar-peek-weeks-before]': 'peekWeeks().before',
     '[style.--tls-calendar-peek-weeks-after]': 'peekWeeks().after',
@@ -105,6 +111,7 @@ export class CalendarMonthView {
   private readonly _config = inject(CALENDAR_CONFIG);
   private readonly _changeDetectorRef = inject(ChangeDetectorRef);
   private readonly _injector = inject(Injector);
+  private readonly _destroyRef = inject(DestroyRef);
 
   // Inputs
   public readonly activeDate: InputSignal<Date> = input.required<Date>();
@@ -114,6 +121,8 @@ export class CalendarMonthView {
   public readonly maxEventsPerDay: InputSignal<number> = input.required<number>();
   /** Whether day cells are held to a 1:1 ratio instead of sizing to the events they hold. */
   public readonly squareCells: InputSignal<boolean> = input<boolean>(false);
+  /** Whether the grid fills the height it is given, showing per day only the bars that fit. */
+  public readonly fitHeight: InputSignal<boolean> = input<boolean>(false);
   /**
    * Week rows rendered beyond the month's own window, counted for each edge of the grid,
    * fading out toward that edge.
@@ -125,6 +134,12 @@ export class CalendarMonthView {
   public readonly dayTemplate = input<TemplateRef<CalendarDayContext> | undefined>(undefined);
   /** Accessible name for the grid, announced when focus enters it. */
   public readonly label = input<string | undefined>(undefined);
+  /** The selected day, drawn and exposed as selected; none while null. */
+  public readonly selectedDate: InputSignal<Date | null> = input<Date | null>(null);
+  /** Replaces the dense layout's spoken event count for a day with the consumer's own sentence. */
+  public readonly markersLabel = input<((events: CalendarEvent[]) => string) | undefined>(
+    undefined,
+  );
 
   // Outputs
   public readonly dateSelect: OutputEmitterRef<Date> = output<Date>();
@@ -140,6 +155,15 @@ export class CalendarMonthView {
 
   private readonly _grid = viewChild.required<ElementRef<HTMLElement>>('grid');
 
+  /** Each week's lane overlay; its height is the room a week's rows leave for bars. */
+  private readonly _bars = viewChildren<ElementRef<HTMLElement>>('bars');
+
+  /**
+   * The lanes a week row has room for, measured while the grid fits its height; null until
+   * measured, and whenever the bars are not laid out (the dense layout hides them).
+   */
+  private readonly _fittingLanes = signal<number | null>(null);
+
   /** Settles the scroll in flight at once, so a follow-up navigation starts from rest. */
   private _finalizeScroll: (() => void) | null = null;
 
@@ -152,15 +176,26 @@ export class CalendarMonthView {
     buildMonthWindow(this.activeDate(), this.weekStartsOn(), this.peekWeeks()),
   );
 
+  /** Bars a day shows before counting the rest as "+N more". */
+  protected readonly lanes: Signal<number> = computed(() => {
+    const maxLanes = this.maxEventsPerDay();
+    const fitting = this._fittingLanes();
+    if (!this.fitHeight() || fitting === null) return maxLanes;
+
+    return Math.min(maxLanes, fitting);
+  });
+
   protected readonly weekdayHeaders: Signal<string[]> = computed(() =>
     rotateWeekDays(this.weekDays(), this.weekStartsOn()),
   );
 
   protected readonly weeks: Signal<MonthWeek[]> = computed(() => {
     const activeDate = this.activeDate();
-    const maxLanes = this.maxEventsPerDay();
+    const maxLanes = this.lanes();
     const events = this.events();
     const today = this._today();
+    const selectedDate = this.selectedDate();
+    const markersLabel = this.markersLabel();
 
     // A window of fixed length keeps the grid height from reflowing between months. While a
     // navigation scroll plays, the window widens to the union of the outgoing and incoming
@@ -210,17 +245,29 @@ export class CalendarMonthView {
         const dayNumber = format(date, DAY_NUMBER_FORMAT, this._dateOptions);
         const inCurrentMonth = isSameMonth(date, activeDate);
         const isToday = isSameDay(date, today);
+        const isSelected = selectedDate !== null && isSameDay(date, selectedDate);
         return {
           date,
           dayNumber,
           inCurrentMonth,
           isToday,
+          isSelected,
           hiddenCount: hiddenPerColumn[column],
-          context: { $implicit: date, dayNumber, inCurrentMonth, isToday, events: dayEvents },
+          context: {
+            $implicit: date,
+            dayNumber,
+            inCurrentMonth,
+            isToday,
+            isSelected,
+            events: dayEvents,
+          },
           eventCount: dayEvents.length,
+          markersLabel: markersLabel
+            ? markersLabel(dayEvents)
+            : this._config.labels.eventCount(dayEvents.length),
           markers: dayEvents.slice(0, MAX_DAY_MARKERS).map(event => ({
             id: event.id,
-            classes: this._markerClasses(event.color),
+            classes: this._markerClasses(event),
           })),
         };
       });
@@ -241,17 +288,26 @@ export class CalendarMonthView {
 
       untracked(() => this._scrollBetween(previous, activeDate));
     });
+
+    // A fitted grid's rows change height with the space it is given, and so does the number
+    // of bars each can hold; the grid's own size is what tracks that space.
+    afterNextRender(
+      () => {
+        // An environment without layout (a test DOM) has nothing to measure.
+        if (typeof ResizeObserver === 'undefined') return;
+
+        const observer = new ResizeObserver(() => this._measureLanes());
+        observer.observe(this._grid().nativeElement);
+        this._destroyRef.onDestroy(() => observer.disconnect());
+      },
+      { injector: this._injector },
+    );
   }
 
   // Protected methods
   /** Localized "+N more" label for a day cell with `count` hidden events. */
   protected moreLabel(count: number): string {
     return this._config.labels.more(count);
-  }
-
-  /** Localized event-count summary, the only textual form the dense layout's dots have. */
-  protected eventCountLabel(count: number): string {
-    return this._config.labels.eventCount(count);
   }
 
   /** Space would scroll the page; consume it and select the focused day instead. */
@@ -343,9 +399,33 @@ export class CalendarMonthView {
     );
   }
 
-  private _markerClasses(eventColor: color | undefined): string[] {
+  /**
+   * Reads how many lanes a week row has room for from its bar overlay, which spans exactly
+   * the row's room for bars: below the day number, above the "+N more" line.
+   */
+  private _measureLanes(): void {
+    const [first] = this._bars();
+    if (!this.fitHeight() || !first) return;
+
+    const bars = first.nativeElement;
+    // The dense layout does not lay the bars out; they hold no room to measure.
+    if (bars.clientHeight === 0) {
+      this._fittingLanes.set(null);
+      return;
+    }
+
+    const style = getComputedStyle(bars);
+    this._fittingLanes.set(
+      fitLanes(bars.clientHeight, parseFloat(style.gridAutoRows), parseFloat(style.rowGap)),
+    );
+  }
+
+  private _markerClasses(event: CalendarEvent): string[] {
     const classes = ['tls-calendar-month-view__marker'];
-    if (eventColor) classes.push(`tls-calendar-month-view__marker--${eventColor}`);
+    if (event.marker && event.marker !== 'dot') {
+      classes.push(`tls-calendar-month-view__marker--${event.marker}`);
+    }
+    if (event.color) classes.push(`tls-calendar-month-view__marker--${event.color}`);
 
     return classes;
   }

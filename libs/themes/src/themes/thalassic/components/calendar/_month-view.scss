@@ -16,21 +16,6 @@
   --tls-calendar-marker-size: 6px;
   --tls-calendar-marker-gap: var(--spacing-1);
 
-  // A day outside the month, set back from the days in it: its fill a step down
-  // from the day cell's own surface, its number quieter. In dark mode the middle
-  // container is the cell's surface, so the step down is the low container. It
-  // stays above the page: filled with the page's own color a day would lose its
-  // cell wherever the grid draws no outer edge, leaving a number between lines.
-  // The steps of a dark ladder sit close together, so there the number recedes
-  // further to carry the difference the fill no longer can.
-  --tls-calendar-outside-background: var(--color-surface-container);
-  --tls-calendar-outside-color: var(--color-on-surface-variant);
-
-  .tls-dark & {
-    --tls-calendar-outside-background: var(--color-surface-container-low);
-    --tls-calendar-outside-color: var(--color-outline);
-  }
-
   display: flex;
   flex-direction: column;
   gap: var(--spacing-2);
@@ -53,6 +38,7 @@
     // The viewport owns the outer edge and each cell only its interior lines, so the two
     // families stay independently controllable and never double up along the perimeter.
     border: lines.outer();
+    border-block-start: lines.weekdays();
 
     // Clips the widened grid a month-navigation scroll slides through; the component holds
     // the viewport at its resting height for the scroll's duration.
@@ -125,7 +111,10 @@
     border-block-end: lines.horizontal();
     border-inline-end: lines.vertical();
 
-    background-color: var(--surface-raised);
+    // `--tls-calendar-day-background` restyles every day cell's fill, as one sitting
+    // straight on the page rather than on a raised grid. Like the line tokens it is
+    // read with a fallback rather than declared, so it can be set anywhere above.
+    background-color: var(--tls-calendar-day-background, var(--surface-raised));
 
     color: var(--color-on-surface);
 
@@ -169,23 +158,34 @@
       border-inline-end: none;
     }
 
+    // A day outside the month, set back from the days in it: its fill a step down
+    // from the day cell's own surface, its number quieter. In dark mode the middle
+    // container is the cell's surface, so the step down is the low container. It
+    // stays above the page: filled with the page's own color a day would lose its
+    // cell wherever the grid draws no outer edge, leaving a number between lines.
+    // The steps of a dark ladder sit close together, so there the number recedes
+    // further to carry the difference the fill no longer can.
+    // `--tls-calendar-outside-background` and `--tls-calendar-outside-color` override
+    // both, read with fallbacks so a value set anywhere above reaches the cell.
     &--outside {
-      background-color: var(--tls-calendar-outside-background);
+      background-color: var(--tls-calendar-outside-background, var(--color-surface-container));
 
-      color: var(--tls-calendar-outside-color);
+      color: var(--tls-calendar-outside-color, var(--color-on-surface-variant));
+
+      // Kept at the modifier's own specificity, so hover still tints an outside day.
+      :where(.tls-dark) & {
+        background-color: var(
+          --tls-calendar-outside-background,
+          var(--color-surface-container-low)
+        );
+
+        color: var(--tls-calendar-outside-color, var(--color-outline));
+      }
     }
 
-    &--today {
+    &--today,
+    &--selected {
       .tls-calendar-month-view__day-number {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-
-        width: var(--spacing-6);
-        height: var(--spacing-6);
-
-        border-radius: 50%;
-
         background-color: var(--color-primary);
 
         color: var(--color-on-primary);
@@ -193,10 +193,33 @@
     }
   }
 
-  &__day-number {
-    align-self: flex-end;
+  // Once a day can be selected, the solid fill means "selected" and today steps back to the
+  // secondary tonal wash — the graphite wash a tonal button wears — so the two never read
+  // alike. A fill rather than a ring keeps today apart from the ring-shaped day markers too.
+  &__grid--selectable &__day--today:not(&__day--selected) {
+    .tls-calendar-month-view__day-number {
+      background-color: mixins.wash-fill(var(--color-secondary));
 
-    font-size: var(--font-label-small-size);
+      color: mixins.wash-ink(var(--color-secondary));
+    }
+  }
+
+  // Every number sits in the circle that marks today and the selected day, drawn or not, so
+  // selecting a day only paints its circle: the number and the marks below it hold still.
+  // `--tls-calendar-day-number-size` sets the circle's diameter, for numbers set larger.
+  &__day-number {
+    width: var(--tls-calendar-day-number-size, var(--spacing-6));
+    height: var(--tls-calendar-day-number-size, var(--spacing-6));
+
+    display: inline-flex;
+    align-self: flex-end;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    // `--tls-calendar-day-number-font-size` sets the numbers larger or smaller as one.
+    font-size: var(--tls-calendar-day-number-font-size, var(--font-label-small-size));
     font-weight: var(--font-weight-medium);
 
     @include compact.compact {
@@ -228,6 +251,24 @@
     border-radius: 50%;
 
     background-color: var(--tls-calendar-marker-color, var(--color-primary));
+
+    // Shapes tell kinds of event apart without colour; each keeps the event's own tint.
+    &--ring {
+      box-shadow: inset 0 0 0 1.5px var(--tls-calendar-marker-color, var(--color-primary));
+      background-color: transparent;
+    }
+
+    &--triangle {
+      border-radius: 0;
+
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+
+    &--dash {
+      height: 2px;
+
+      border-radius: 1px;
+    }
 
     &--primary {
       --tls-calendar-marker-color: var(--color-primary);
@@ -329,6 +370,35 @@
       aspect-ratio: 1;
 
       overflow: hidden;
+    }
+  }
+
+  // A grid fitted to its host's height: the weeks share whatever height the calendar is given,
+  // each row only as tall as a day number and its "+N more" at the least, and the component
+  // shows per day only the bars that room holds. Rows pinned by a navigation scroll keep their
+  // pinned height, and the dense layout keeps its own touch-target floor.
+  &--fit {
+    min-height: 0;
+
+    flex: 1;
+
+    .tls-calendar-month-view__viewport {
+      min-height: 0;
+
+      flex: 1;
+    }
+
+    .tls-calendar-month-view__grid:not(.tls-calendar-month-view__grid--scrolling) {
+      height: 100%;
+
+      grid-auto-rows: minmax(
+        calc(var(--tls-calendar-day-number-height) + var(--tls-calendar-more-height)),
+        1fr
+      );
+
+      @include compact.compact {
+        grid-auto-rows: minmax(var(--spacing-11), 1fr);
+      }
     }
   }
 

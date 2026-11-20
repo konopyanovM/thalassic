@@ -11,10 +11,13 @@
     ngGrid
     #grid
     class="tls-calendar-month-view__grid"
+    [class.tls-calendar-month-view__grid--selectable]="selectedDate() !== null"
     rowWrap="nowrap"
     colWrap="nowrap"
+    selectionMode="explicit"
+    [enableSelection]="selectedDate() !== null"
     [attr.aria-label]="label() ?? null"
-    [style.--tls-calendar-max-lanes]="maxEventsPerDay()"
+    [style.--tls-calendar-max-lanes]="lanes()"
   >
     <!-- Keyed by date so the rows two month windows share keep their DOM identity across a
          navigation scroll, travelling instead of being rebuilt. -->
@@ -28,6 +31,8 @@
             tlsRipple
             [class.tls-calendar-month-view__day--outside]="!cell.inCurrentMonth"
             [class.tls-calendar-month-view__day--today]="cell.isToday"
+            [class.tls-calendar-month-view__day--selected]="cell.isSelected"
+            [selected]="cell.isSelected"
             (click)="dateSelect.emit(cell.date)"
             (keydown.enter)="dateSelect.emit(cell.date)"
             (keydown.space)="onDaySpace($event, cell.date)"
@@ -41,7 +46,7 @@
               @if (cell.eventCount > 0) {
                 <span class="tls-calendar-month-view__markers">
                   <span class="tls-calendar-month-view__markers-label">
-                    {{ eventCountLabel(cell.eventCount) }}
+                    {{ cell.markersLabel }}
                   </span>
 
                   @for (marker of cell.markers; track marker.id) {
@@ -58,7 +63,7 @@
         }
 
         <!-- Event bars span day columns and stack by lane, overlaid on the cells above. -->
-        <div class="tls-calendar-month-view__bars">
+        <div #bars class="tls-calendar-month-view__bars">
           @for (bar of week.bars; track bar.event.id) {
             <tls-calendar-event
               view="month"

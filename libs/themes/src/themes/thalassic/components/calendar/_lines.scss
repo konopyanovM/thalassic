@@ -21,3 +21,9 @@ $default: 1px solid var(--color-outline-variant);
 @function outer() {
   @return var(--tls-calendar-line-outer, #{$default});
 }
+
+// The line ruling the month grid off from its weekday headings: the top of the enclosing border
+// unless set on its own, so a grid that drops its outer edge can keep this one.
+@function weekdays() {
+  @return var(--tls-calendar-line-weekdays, #{outer()});
+}

@@ -205,6 +205,17 @@ describe('Calendar', () => {
     expect(queryMonthView()?.classList).toContain('tls-calendar-month-view--square');
   });
 
+  it('sizes the month to its events by default', () => {
+    expect(queryMonthView()?.classList).not.toContain('tls-calendar-month-view--fit');
+  });
+
+  it('fits the month to the height it is given on request', async () => {
+    fixture.componentRef.setInput('fitHeight', true);
+    await fixture.whenStable();
+
+    expect(queryMonthView()?.classList).toContain('tls-calendar-month-view--fit');
+  });
+
   it('marks a day with one dot per event, capped', async () => {
     const start = new Date(2026, 6, 20);
     fixture.componentRef.setInput('events', [
@@ -237,6 +248,60 @@ describe('Calendar', () => {
       '.tls-calendar-month-view__markers-label',
     );
     expect(label?.textContent?.trim()).toBe('4 events');
+  });
+
+  it('draws each event marker with its shape', async () => {
+    const start = new Date(2026, 6, 20);
+    fixture.componentRef.setInput('events', [
+      { id: '1', title: 'A', start, marker: 'ring' },
+      { id: '2', title: 'B', start, marker: 'triangle' },
+      { id: '3', title: 'C', start },
+    ]);
+    await fixture.whenStable();
+
+    const markers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.tls-calendar-month-view__marker'),
+    );
+    expect(markers[0].classList).toContain('tls-calendar-month-view__marker--ring');
+    expect(markers[1].classList).toContain('tls-calendar-month-view__marker--triangle');
+    expect(markers[2].className).toBe('tls-calendar-month-view__marker');
+  });
+
+  it("reads a day's marks with the given label", async () => {
+    const start = new Date(2026, 6, 20);
+    fixture.componentRef.setInput('events', [
+      { id: '1', title: 'A', start },
+      { id: '2', title: 'B', start },
+    ]);
+    fixture.componentRef.setInput(
+      'markersLabel',
+      (events: CalendarEvent[]) => `${events.length} done`,
+    );
+    await fixture.whenStable();
+
+    const label = (fixture.nativeElement as HTMLElement).querySelector(
+      '.tls-calendar-month-view__markers-label',
+    );
+    expect(label?.textContent?.trim()).toBe('2 done');
+  });
+
+  it('marks the selected date, and only it', async () => {
+    fixture.componentRef.setInput('selectedDate', new Date(2026, 6, 22, 15, 30));
+    await fixture.whenStable();
+
+    const selected = Array.from(queryDayCells()).filter(cell =>
+      cell.classList.contains('tls-calendar-month-view__day--selected'),
+    );
+    expect(selected.length).toBe(1);
+    expect(selected[0].getAttribute('aria-selected')).toBe('true');
+    expect(selected[0].textContent?.trim()).toBe('22');
+  });
+
+  it('exposes no selection while no date is selected', () => {
+    const cells = Array.from(queryDayCells());
+
+    expect(cells.some(cell => cell.classList.contains('tls-calendar-month-view__day--selected'))).toBe(false);
+    expect(cells.some(cell => cell.hasAttribute('aria-selected'))).toBe(false);
   });
 
   it('leaves an unmarked day without a marker group at all', async () => {

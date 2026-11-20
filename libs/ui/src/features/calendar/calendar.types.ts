@@ -9,6 +9,12 @@ export type calendarView = 'month' | 'week' | 'day' | 'agenda';
 export type calendarCompact = boolean | 'auto';
 
 /**
+ * Shape of the mark an event leaves on a day in the dense month layout. Shapes let a consumer
+ * tell kinds of event apart without leaning on colour alone.
+ */
+export type calendarMarker = 'dot' | 'ring' | 'triangle' | 'dash';
+
+/**
  * Week rows a month grid shows beyond the month's own, counted for each edge of the grid on
  * its own.
  */
@@ -28,6 +34,8 @@ export interface CalendarEvent {
   allDay?: boolean;
   /** Tints the default event chip with a wash of a semantic color token, inked in the same hue. */
   color?: color;
+  /** Shape of the event's mark in the dense month layout; a filled dot when omitted. */
+  marker?: calendarMarker;
   /** Consumer payload, surfaced in the template context and selection outputs. */
   data?: unknown;
 }
@@ -56,6 +64,8 @@ export interface CalendarDayContext {
   /** Whether the day belongs to the month on screen rather than the padding around it. */
   inCurrentMonth: boolean;
   isToday: boolean;
+  /** Whether the day is the calendar's selected date. */
+  isSelected: boolean;
   /** Every event covering the day, in start order. */
   events: CalendarEvent[];
 }
