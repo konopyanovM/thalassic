@@ -9,12 +9,17 @@
 // invisible besides, so the highest container stands in: elevation there reads
 // through a lighter fill.
 //
+// A segment under the pointer takes the controls' own pointer wash rather than a
+// container step: a fixed tone one step off the track's is all but invisible on
+// it in light mode, and lands on the track's own tone wherever a theme lays the
+// track on a different container.
+//
 // Declared on any dark scope as well as the root, so a region themed dark on
 // its own resolves each against its own colors rather than the root's.
 :root,
 .tls-dark {
   --segmented-track-background: var(--color-surface-container);
-  --segmented-hover-background: var(--color-surface-container-high);
+  --segmented-hover-background: var(--control-wash);
   --segmented-pill-shadow: var(--shadow-xs);
 }
 
