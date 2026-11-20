@@ -1,6 +1,7 @@
 import { argsToTemplate, Meta, moduleMetadata, StoryObj } from '@storybook/angular';
 import { Checkbox as CheckboxComponent } from '../form/checkbox';
 import { Input as InputComponent } from '../form/input';
+import { RadioButton as RadioButtonComponent } from '../form/radio-button';
 import { Switch as SwitchComponent } from '../form/switch';
 import { FormItem } from './form-item';
 
@@ -10,7 +11,7 @@ const meta: Meta<FormItem> = {
   title: 'Form/FormItem',
   decorators: [
     moduleMetadata({
-      imports: [InputComponent, SwitchComponent, CheckboxComponent],
+      imports: [InputComponent, SwitchComponent, CheckboxComponent, RadioButtonComponent],
     }),
   ],
   args: {
@@ -26,6 +27,10 @@ const meta: Meta<FormItem> = {
     labelPosition: {
       control: { type: 'inline-radio' },
       options: ['top', 'start', 'end'],
+    },
+    group: {
+      control: { type: 'inline-radio' },
+      options: [null, 'group', 'radiogroup'],
     },
   },
 };
@@ -199,6 +204,56 @@ export const CustomLabelTemplate: Story = {
           </span>
         </ng-template>
         <tls-input placeholder="sk-…" [required]="true" />
+      </tls-form-item>
+    `,
+  }),
+};
+
+/**
+ * A label naming a set of options rather than one control: the item takes the `radiogroup`
+ * role with the label as its name, and each option keeps its own item and label.
+ */
+export const RadioGroup: Story = {
+  args: {
+    label: 'Plan',
+    group: 'radiogroup',
+  },
+  render: args => ({
+    props: { ...args, plan: 'monthly' },
+    template: `
+      <tls-form-item ${argsToTemplate(args)}>
+        <tls-form-item label="Monthly" labelPosition="end">
+          <tls-radio-button radioValue="monthly" name="plan" [(value)]="plan" />
+        </tls-form-item>
+        <tls-form-item label="Yearly" labelPosition="end">
+          <tls-radio-button radioValue="yearly" name="plan" [(value)]="plan" />
+        </tls-form-item>
+      </tls-form-item>
+    `,
+  }),
+};
+
+/**
+ * A label naming several fields that answer one question. A group has no single control to
+ * read its markers from, so `required` says whether it may be left unanswered.
+ */
+export const FieldGroup: Story = {
+  args: {
+    label: 'Phone numbers',
+    group: 'group',
+    required: false,
+    optionalText: '(optional)',
+  },
+  render: args => ({
+    props: args,
+    template: `
+      <tls-form-item ${argsToTemplate(args)}>
+        <tls-form-item>
+          <tls-input ariaLabel="Phone 1" placeholder="+1 555 000 0000" fluid />
+        </tls-form-item>
+        <tls-form-item>
+          <tls-input ariaLabel="Phone 2" placeholder="+1 555 000 0000" fluid />
+        </tls-form-item>
       </tls-form-item>
     `,
   }),

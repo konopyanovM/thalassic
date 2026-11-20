@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { form, FormField, required } from '@angular/forms/signals';
 import { Checkbox } from '../form/checkbox/checkbox';
+import { RadioButton } from '../form/radio-button/radio-button';
 import { Input } from '../form/input/input';
 import { FormItem } from './form-item';
 import { FormItemLabelAction } from './form-item-label-action.directive';
@@ -171,6 +172,32 @@ class FormSkeletonHostComponent {
   readonly pending = signal(true);
 }
 
+@Component({
+  imports: [FormItem, RadioButton, Input, FormField],
+  template: `
+    <tls-form-item group="radiogroup" label="Kind" [required]="true">
+      <tls-form-item label="Bug" labelPosition="end">
+        <tls-radio-button radioValue="bug" [formField]="request.kind" />
+      </tls-form-item>
+      <tls-form-item label="Idea" labelPosition="end">
+        <tls-radio-button radioValue="idea" [formField]="request.kind" />
+      </tls-form-item>
+    </tls-form-item>
+    <tls-form-item group label="Steps" optionalText="(optional)" [required]="false">
+      <tls-input [formField]="request.step" ariaLabel="Step 1" />
+    </tls-form-item>
+    <tls-form-item group label="Contacts" optionalText="(optional)" [required]="true">
+      <tls-input [formField]="request.step" ariaLabel="Phone" />
+    </tls-form-item>
+    <tls-form-item group label="Notes" optionalText="(optional)">
+      <tls-input [formField]="request.step" ariaLabel="Note" />
+    </tls-form-item>
+  `,
+})
+class GroupHostComponent {
+  request = form(signal({ kind: '', step: '' }), (path) => required(path.kind));
+}
+
 describe('FormItem', () => {
   let component: FormItem;
   let fixture: ComponentFixture<FormItem>;
@@ -299,6 +326,76 @@ describe('FormItem', () => {
         .map((label) => label.querySelector('.form-item-label__text')?.textContent?.trim());
 
       expect(marked).toEqual(['Nickname']);
+    });
+  });
+
+  describe('group', () => {
+    it('should name the group by its label and leave each control inside labelled by its own item', async () => {
+      const groupFixture = TestBed.createComponent(GroupHostComponent);
+      groupFixture.detectChanges();
+      await groupFixture.whenStable();
+
+      const group: HTMLElement = groupFixture.nativeElement.querySelector('tls-form-item');
+      const groupLabel = group.querySelector(':scope > .form-item-main > .form-item-label');
+      const radios = Array.from<HTMLInputElement>(group.querySelectorAll('input[type="radio"]'));
+      const optionLabelIds = Array.from(
+        group.querySelectorAll('.form-item-control tls-form-item label.form-item-label'),
+      ).map((label) => label.id);
+
+      expect(group.getAttribute('role')).toBe('radiogroup');
+      expect(group.getAttribute('aria-required')).toBe('true');
+      expect(group.getAttribute('aria-labelledby')).toBe(groupLabel?.id);
+      expect(group.classList).toContain('tls-form-item--group');
+      // Names the group, not a control, so it is no <label>.
+      expect(groupLabel?.tagName).toBe('DIV');
+      expect(radios.map((radio) => radio.getAttribute('aria-labelledby'))).toEqual(optionLabelIds);
+    });
+
+    it('should take no error from a control inside it, which reports its own', async () => {
+      const groupFixture = TestBed.createComponent(GroupHostComponent);
+      groupFixture.componentInstance.request.kind().markAsTouched();
+      groupFixture.detectChanges();
+      await groupFixture.whenStable();
+
+      const group: HTMLElement = groupFixture.nativeElement.querySelector('tls-form-item');
+      const option = group.querySelector('.form-item-control tls-form-item');
+
+      // The unanswered required choice is reported by the option's own item.
+      expect(option?.classList).toContain('tls-form-item--invalid');
+      expect(group.classList).not.toContain('tls-form-item--invalid');
+      expect(group.querySelector(':scope > .form-item-footer')).toBeNull();
+    });
+
+    it('should take a bare group attribute as a plain group', async () => {
+      const groupFixture = TestBed.createComponent(GroupHostComponent);
+      groupFixture.detectChanges();
+      await groupFixture.whenStable();
+
+      const steps: HTMLElement = groupFixture.nativeElement.querySelectorAll('tls-form-item')[3];
+
+      expect(steps.getAttribute('role')).toBe('group');
+      // A plain group cannot state that it is required, even when it is.
+      expect(groupFixture.nativeElement.querySelectorAll('tls-form-item')[4].hasAttribute('aria-required')).toBe(false);
+    });
+
+    it('should mark a group from its required input rather than from a control inside it', async () => {
+      const groupFixture = TestBed.createComponent(GroupHostComponent);
+      groupFixture.detectChanges();
+      await groupFixture.whenStable();
+
+      const groups = Array.from<HTMLElement>(
+        groupFixture.nativeElement.querySelectorAll('tls-form-item.tls-form-item--group'),
+      );
+      const markers = groups.map((group) => {
+        const label = group.querySelector(':scope > .form-item-main > .form-item-label');
+        if (!label) return null;
+        if (label.querySelector('.form-item-label__required')) return 'required';
+        if (label.querySelector('.form-item-label__optional')) return 'optional';
+        return 'none';
+      });
+
+      // Kind and Contacts: must be answered; Steps: may be skipped; Notes: unset.
+      expect(markers).toEqual(['required', 'optional', 'required', 'none']);
     });
   });
 

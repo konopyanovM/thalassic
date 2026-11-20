@@ -18,6 +18,7 @@ import {
 import { VirtualScroll } from '../../features/virtual-scroll';
 import { createOverlayManager } from '../overlay';
 import { selectTemplateContext } from './abstract-select.types';
+import { labelsOf } from './labels-of';
 import {
   collectOptionGroups,
   groupOptions,
@@ -311,7 +312,9 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
       // the field, and presses in the list leave focus on the trigger, which drives the list
       // from the keyboard while its options are only pointed at.
       hasBackdrop: false,
-      insideElement: frameElement,
+      // The field's labels count as the field: a press on one hands its click to the
+      // trigger, and must not first close the list the trigger then reopens.
+      insideElements: [frameElement, ...labelsOf(triggerElement.nativeElement)],
       keepFocusOnPanePress: true,
       // The control handles Escape itself via the trigger's keydown handler.
       closeOnEscape: false,

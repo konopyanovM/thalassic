@@ -1,17 +1,16 @@
 <div class="form-item-main" [class.form-item-main--label-action]="hasLabelActionRow()">
   @if (hasLabel() || reserveLabelSpace()) {
-    <label class="form-item-label" [id]="labelId" [attr.for]="labelFor()">
-      @if (labelTemplate(); as template) {
-        <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="labelContext()" />
-      } @else {
-        <span class="form-item-label__text">{{ label() }}</span>
-        @if (showRequired()) {
-          <span class="form-item-label__required">*</span>
-        } @else if (showOptional()) {
-          <span class="form-item-label__optional">{{ optionalText() }}</span>
-        }
-      }
-    </label>
+    <!-- A group's label names the item's own role rather than a control, so it is no <label>:
+         the host points at it through aria-labelledby. -->
+    @if (group()) {
+      <div class="form-item-label" [id]="labelId">
+        <ng-container [ngTemplateOutlet]="labelContent" />
+      </div>
+    } @else {
+      <label class="form-item-label" [id]="labelId" [attr.for]="labelFor()">
+        <ng-container [ngTemplateOutlet]="labelContent" />
+      </label>
+    }
   }
   <div class="form-item-control">
     <ng-content></ng-content>
@@ -43,3 +42,15 @@
     }
   </small>
 }
+<ng-template #labelContent>
+  @if (labelTemplate(); as template) {
+    <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="labelContext()" />
+  } @else {
+    <span class="form-item-label__text">{{ label() }}</span>
+    @if (showRequired()) {
+      <span class="form-item-label__required">*</span>
+    } @else if (showOptional()) {
+      <span class="form-item-label__optional">{{ optionalText() }}</span>
+    }
+  }
+</ng-template>

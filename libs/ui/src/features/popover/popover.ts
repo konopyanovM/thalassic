@@ -109,7 +109,7 @@ export class Popover {
       shrinkToFit: this.shrinkToFit(),
       panelClass: this.panelClass(),
       hasBackdrop: this.backdrop(),
-      insideElement: originElement,
+      insideElements: [originElement],
       keepFocusOnPanePress: this.keepFocusOnPress(),
       onClose: cause => this.closed.emit(cause),
     });

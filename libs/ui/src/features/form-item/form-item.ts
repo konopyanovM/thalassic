@@ -16,13 +16,23 @@ import { FORM_CONTROL, FormControl, ValueFormControl } from '../../abstract/form
 import { FormItemLabelAction } from './form-item-label-action.directive';
 import { FORM_ITEM_CONFIG } from './form-item.token';
 import { injectFormSkeleton } from './inject-form-skeleton';
-import { FormItemLabelContext, labelPosition } from './form-item.types';
+import { FormItemLabelContext, formItemGroup, labelPosition } from './form-item.types';
+import { toFormItemGroup } from './to-form-item-group';
 
 @Component({
   selector: 'tls-form-item',
   imports: [NgTemplateOutlet],
   templateUrl: './form-item.html',
-  host: { class: 'tls-form-item', '[class]': 'hostClasses()' },
+  host: {
+    class: 'tls-form-item',
+    '[class]': 'hostClasses()',
+    // A group is named by its label as a field is: the host carries the group's role, so the
+    // controls within it are announced under the question they answer.
+    '[attr.role]': 'group()',
+    '[attr.aria-labelledby]': 'group() && hasLabel() ? labelId : null',
+    // Only a radiogroup can state that an answer is required; a plain group has no such state.
+    '[attr.aria-required]': "group() === 'radiogroup' && required() === true ? 'true' : null",
+  },
 })
 export class FormItem {
   // Injections
@@ -31,7 +41,16 @@ export class FormItem {
   private static _counter = 0;
   private _config = inject(FORM_ITEM_CONFIG);
 
-  protected control: Signal<FormControl | undefined> = contentChild(FORM_CONTROL);
+  /**
+   * The first control among the projected content. An item labelling a group adopts none of
+   * them: each control inside a group is labelled by its own item.
+   */
+  private readonly _projectedControl: Signal<FormControl | undefined> = contentChild(FORM_CONTROL);
+
+  /** The one control the item labels, describes and validates; none for a group. */
+  protected readonly control = computed(() =>
+    this.group() ? undefined : this._projectedControl(),
+  );
 
   /**
    * The signal-forms bindings among the projected content. A group can seat bound and unbound
@@ -41,7 +60,7 @@ export class FormItem {
   private readonly _formFields = contentChildren(FORM_FIELD, { descendants: true });
 
   /**
-   * Content of the label, rendered inside the item's own `<label>` element so the `for` /
+   * Content of the label, rendered inside the item's own label element so the `for` /
    * `aria-labelledby` wiring is kept. Replaces the label text and the required / optional markers.
    */
   protected readonly labelTemplate = contentChild<TemplateRef<FormItemLabelContext>>('labelTemplate');
@@ -63,6 +82,24 @@ export class FormItem {
 
   // Inputs
   public label = input<string>();
+  /**
+   * Names a group of controls instead of a single one — a set of options, or several fields
+   * answering one question. The label is drawn exactly as a field's, above the controls, and the
+   * item takes the group's role (`group`, or `radiogroup` for the options of one choice) with
+   * the label as its name. The controls inside keep their own items, which label each one; the
+   * group adopts none of them, so its markers come from `required` rather than from a control.
+   */
+  public group = input<formItemGroup | null, formItemGroup | '' | boolean | null | undefined>(
+    null,
+    { transform: toFormItemGroup },
+  );
+  /**
+   * Whether a group must be answered: `true` draws the required marker where markers are shown,
+   * and states it to assistive technology on a `radiogroup`; `false` draws the optional text; unset
+   * draws neither. An item around a single control reads this from the control instead, and
+   * ignores it.
+   */
+  public required = input<boolean | undefined>(undefined);
   /**
    * Placement of the label relative to the control. `top` stacks the label above the control;
    * `start` / `end` place it inline before / after the control (typical for a checkbox or switch).
@@ -118,6 +155,8 @@ export class FormItem {
   protected showHint = computed(() => Boolean(this.hint()) && !this.showError());
 
   protected showRequired = computed(() => {
+    if (this.group()) return this.showRequiredMarker() && this.required() === true;
+
     const control = this.control();
     if (!control) return false;
 
@@ -126,9 +165,12 @@ export class FormItem {
 
   /**
    * Whether the label carries the optional marker: only for a control that edits a form's field,
-   * can be left unanswered, and is not required — a setting or a toggle has nothing to skip.
+   * can be left unanswered, and is not required — a setting or a toggle has nothing to skip. A
+   * group carries it when `required` says it may be left unanswered.
    */
   protected showOptional = computed(() => {
+    if (this.group()) return Boolean(this.optionalText()) && this.required() === false;
+
     const control = this.control();
     if (!control || !this.optionalText() || control.alwaysAnswered) return false;
 
@@ -173,6 +215,7 @@ export class FormItem {
     const array = [className];
 
     if (this.isInvalid()) array.push(`${className}--invalid`);
+    if (this.group()) array.push(`${className}--group`);
     if (this.labelPosition() !== 'top') {
       array.push(`${className}--label-${this.labelPosition()}`);
       if (this.spread()) array.push(`${className}--spread`);

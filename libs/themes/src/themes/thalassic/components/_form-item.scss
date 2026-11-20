@@ -1,12 +1,27 @@
 @use '../mixins' as mixins;
 
 .tls-form-item {
+  // A label above its field sits one step below the value typed into it, so
+  // the answer leads the row and the label supports it. A label beside its
+  // control names the option or the row itself — a checkbox's choice, a
+  // setting — and keeps the text's own colour, as the platform's do.
+  --tls-form-item-label-color: var(--color-on-surface-variant);
+
   display: flex;
   flex-direction: column;
 
   &.tls-form-item--invalid {
     .form-item-label {
       color: var(--color-danger);
+    }
+  }
+
+  // A group stacks the controls it names under its label, a step apart, so each
+  // option or field reads as one of a set rather than as a row of its own.
+  &.tls-form-item--group {
+    .form-item-control {
+      flex-direction: column;
+      gap: var(--spacing-2);
     }
   }
 
@@ -18,6 +33,8 @@
 
   &.tls-form-item--label-start,
   &.tls-form-item--label-end {
+    --tls-form-item-label-color: currentColor;
+
     .form-item-main {
       flex-direction: row;
       align-items: center;
@@ -188,6 +205,7 @@
     font-weight: var(--font-label-medium-weight);
     line-height: var(--font-label-medium-line-height);
     letter-spacing: var(--font-label-medium-letter-spacing);
+    color: var(--tls-form-item-label-color);
 
     &__required {
       color: var(--color-danger);

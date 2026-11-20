@@ -65,6 +65,18 @@ class HostComponent {
   }
 }
 
+@Component({
+  imports: [Autocomplete],
+  template: `
+    <label class="field-label" for="fruit">Fruit</label>
+    <span class="elsewhere">Elsewhere</span>
+    <tls-autocomplete inputId="fruit" [options]="options" optionLabel="label" optionValue="value" />
+  `,
+})
+class LabelledHostComponent {
+  public readonly options: Option[] = [{ label: 'Apple', value: 1, disabled: false }];
+}
+
 describe('Autocomplete', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
@@ -179,6 +191,39 @@ describe('Autocomplete', () => {
       fixture.detectChanges();
 
       expect(queryActiveOption()?.textContent?.trim()).toBe('Cherry');
+    });
+  });
+
+  describe('label', () => {
+    /** Presses the element as a pointer does: down, then the click. */
+    const press = (element: HTMLElement): void => {
+      element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    };
+
+    it("should keep the list and the typed text when the field's own label is pressed", () => {
+      const labelled = TestBed.createComponent(LabelledHostComponent);
+      labelled.detectChanges();
+      const element: HTMLElement = labelled.nativeElement;
+      const field = element.querySelector<HTMLInputElement>('.tls-autocomplete__trigger');
+      const label = element.querySelector<HTMLElement>('.field-label');
+      const elsewhere = element.querySelector<HTMLElement>('.elsewhere');
+      if (!field || !label || !elsewhere) throw new Error('fixture markup missing');
+
+      field.value = 'Ap';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      labelled.detectChanges();
+      press(label);
+      labelled.detectChanges();
+
+      // Closing would put the committed value back in place of what was typed.
+      expect(field.value).toBe('Ap');
+      expect(field.getAttribute('aria-expanded')).toBe('true');
+
+      press(elsewhere);
+      labelled.detectChanges();
+
+      expect(field.getAttribute('aria-expanded')).toBe('false');
     });
   });
 

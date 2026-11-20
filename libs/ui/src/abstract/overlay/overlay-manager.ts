@@ -66,11 +66,12 @@ export interface ConnectedOverlayConfig {
   /** Close on an outside pointer event. Defaults to `true` when no backdrop is rendered. */
   closeOnOutsidePointer?: boolean;
   /**
-   * An element outside the pane whose presses count as inside it, so they never dismiss the
+   * Elements outside the pane whose presses count as inside it, so they never dismiss the
    * overlay: the field that opened it handles its own presses, and a trigger that toggles the
-   * overlay is not first closed by the press and then reopened by its own handler.
+   * overlay — or a label that hands its click to that trigger — is not first closed by the
+   * press and then reopened by the trigger's own handler.
    */
-  insideElement?: HTMLElement;
+  insideElements?: readonly Element[];
   /**
    * Ignore the first outside `auxclick` after opening. Set when the overlay is
    * opened by a right-click gesture (a context menu): that same gesture ends
@@ -271,9 +272,9 @@ export class OverlayManager {
           takeUntilDestroyed(this._destroyRef),
           filter(event => event.type === 'click' || event.type === 'auxclick'),
           filter(event => {
-            const insideElement = config.insideElement;
-            if (!insideElement || !(event.target instanceof Node)) return true;
-            return !insideElement.contains(event.target);
+            const target = event.target;
+            if (!config.insideElements || !(target instanceof Node)) return true;
+            return !config.insideElements.some(element => element.contains(target));
           }),
           filter(event => {
             // Swallow exactly the first outside `auxclick` after an armed open —
