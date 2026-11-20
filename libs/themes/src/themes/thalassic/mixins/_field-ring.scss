@@ -1,0 +1,29 @@
+// A field marked by a ring drawn on its own edge: the field's 1 px border, kept
+// transparent at rest, takes the ring's color, so nothing shifts when it appears.
+// Drawn through a block's own custom properties, which its frame reads —
+// `--#{$block}-background` and `--#{$block}-border-color` — so a wrapper that
+// resets the frame with plain properties (a control inside a group) still
+// outranks it.
+
+// The field holding the caret: the fill deepens a step. A field reached by
+// pointer or touch needs nothing more — the hand put the caret there, and the
+// deeper fill and the caret show it. One reached by keyboard also takes a 1 px
+// ring in the block's ring color, since that is the only way someone tabbing
+// through a form tells which field they are in (WCAG 2.4.7). The origin is read
+// from `data-focus-origin` on the document root, which the UI config sets as
+// focus moves; while it is unset the ring is drawn, so no field loses its focus
+// mark before the origin is known.
+@mixin field-active($block) {
+  --#{$block}-background: var(--field-background-focus);
+
+  :root:not([data-focus-origin='mouse'], [data-focus-origin='touch']) & {
+    --#{$block}-border-color: var(--#{$block}-ring-color);
+  }
+}
+
+// A refused value: the 1 px ring in danger, at rest and while focused alike. The
+// same weight as focus; the red, the label and the message beneath set it apart.
+@mixin field-refused($block) {
+  --#{$block}-ring-color: var(--color-danger);
+  --#{$block}-border-color: var(--color-danger);
+}

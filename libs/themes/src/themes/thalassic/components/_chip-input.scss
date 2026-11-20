@@ -1,3 +1,5 @@
+@use '../mixins' as mixins;
+
 tls-chip-input.tls-form-control {
   --tls-chip-input-width: 200px;
 
@@ -15,9 +17,7 @@ tls-chip-input.tls-form-control {
   }
 
   &:has(.tls-chip-input__field:focus) {
-    border-color: var(--field-border-color-focus);
-
-    box-shadow: 0 0 3px -1px var(--field-border-color-focus);
+    @include mixins.field-active(tls-form-control);
   }
 
   // The chips recede with the field's text, at the opacity an unavailable chip

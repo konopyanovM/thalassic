@@ -33,7 +33,8 @@
   &.tls-form-control-group--md {
     --tls-form-control-group-height: var(--control-height-md);
     @include control-radius.radius-vars('md', 'tls-form-control-group');
-    --tls-form-control-group-padding-inline: var(--spacing-2);
+    // The same insets as a lone field of the size (see the form control's sizes).
+    --tls-form-control-group-padding-inline: var(--spacing-3);
 
     --tls-form-control-group-font-size: var(--font-label-medium-size);
     --tls-form-control-group-line-height: var(--font-label-medium-line-height);
@@ -43,7 +44,7 @@
   &.tls-form-control-group--lg {
     --tls-form-control-group-height: var(--control-height-lg);
     @include control-radius.radius-vars('lg', 'tls-form-control-group');
-    --tls-form-control-group-padding-inline: var(--spacing-3);
+    --tls-form-control-group-padding-inline: var(--spacing-4);
 
     --tls-form-control-group-font-size: var(--font-label-large-size);
     --tls-form-control-group-line-height: var(--font-label-large-line-height);

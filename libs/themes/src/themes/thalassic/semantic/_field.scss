@@ -1,28 +1,31 @@
-// The fill of a field: a surface to type into, set off from the one it sits on.
-// The lowest container does that in light mode, where it is the brightest
-// surface; in dark mode it is the darkest and would sink a field below its page,
-// so a raised container stands in. Declared on any dark scope rather than only
-// the root, so a region themed dark on its own fills its fields to match.
+// The fill of a field: a translucent wash of the variant ink, with no border at
+// rest. Being translucent, it lands one step off whatever the field sits on —
+// the page, a card, an overlay alike — where a fixed surface color would vanish
+// on a surface of its own tone. With no border to find it by, the fill is what
+// marks the field, so dark mode takes a stronger share: a light wash over a dark
+// surface reads fainter than a dark one over a light surface. Hover deepens the
+// fill a step, and a field holding the caret keeps that deeper fill, so it stays
+// plainly a field while it is typed into — with a ring on top when focus came by
+// keyboard. Declared on any dark scope rather than only the root, so each mix
+// resolves against that scope's colors.
 :root {
-  --field-background: var(--color-surface-container-lowest);
+  --field-background: color-mix(in srgb, var(--color-on-surface-variant) 8%, transparent);
+  --field-background-hover: color-mix(in srgb, var(--color-on-surface-variant) 13%, transparent);
 }
 
 .tls-dark {
-  --field-background: var(--color-surface-container-high);
+  --field-background: color-mix(in srgb, var(--color-on-surface-variant) 10%, transparent);
+  --field-background-hover: color-mix(in srgb, var(--color-on-surface-variant) 15%, transparent);
 }
 
-// The border of a field through pointer and focus, a ladder of three steps from
-// the resting outline variant. Hover goes halfway to the outline role, so the
-// field answers the pointer; focus goes halfway from the outline role to the
-// primary, firm enough to hold 3:1 against the resting border and the surface
-// yet short of the primary's full ink, so the field holding the caret is never
-// confused with the one the pointer rests on and does not outweigh the text
-// typed into it. Redeclared on a dark scope so each mix resolves against that
-// scope's colors rather than the root's.
 :root,
 .tls-dark {
-  --field-border-color-hover: color-mix(in srgb, var(--color-outline-variant), var(--color-outline));
-  --field-border-color-focus: color-mix(in srgb, var(--color-outline), var(--color-primary));
+  --field-background-focus: var(--field-background-hover);
+
+  // The ring of a field focused by keyboard: the outline role rather than the
+  // primary, a quiet line that still holds 3:1 against the surface in both
+  // themes, as a keyboard user's only mark of where they are must.
+  --field-ring-color: var(--color-outline);
 }
 
 // A disabled field recedes on every part at once, with the ink every
@@ -33,19 +36,8 @@
 .tls-dark {
   --field-color-disabled: var(--control-color-disabled);
   --field-placeholder-color-disabled: color-mix(in srgb, var(--color-outline) 55%, transparent);
-}
 
-// Its fill recedes towards the surface the field sits on, so it is told from a
-// field that can be typed into by more than its ink. In light mode the fill of
-// every unavailable control does that: a faint wash, darker than a field's own
-// bright fill. In dark mode that same wash, laid over a raised surface, comes
-// out at the very tone an enabled field is filled with — so there the fill is
-// the field's own, thinned: over any surface it lands between that surface and
-// an enabled field, whichever of the two is the lighter.
-:root {
-  --field-background-disabled: var(--control-background-disabled);
-}
-
-.tls-dark {
-  --field-background-disabled: color-mix(in srgb, var(--field-background) 45%, transparent);
+  // Its fill thins to half the field's own, so it reads as a field that is there
+  // but cannot be typed into, on any surface.
+  --field-background-disabled: color-mix(in srgb, var(--field-background) 50%, transparent);
 }

@@ -3,7 +3,10 @@
 .tls-form-control-group {
   --tls-form-control-group-border-width: 1px;
   --tls-form-control-group-border-style: solid;
-  --tls-form-control-group-border-color: var(--color-outline-variant);
+  // No border at rest, as on a lone field: it keeps its width, transparent, for
+  // the ring a focused or refused group draws on it (see `field-ring`).
+  --tls-form-control-group-border-color: transparent;
+  --tls-form-control-group-ring-color: var(--field-ring-color);
   // The radius pair comes from the control-radius scale (emitted by the size
   // modifiers), so the field carries the same radius as a button of its size;
   // routed through this token so the inner radius derived below stays one
@@ -34,25 +37,24 @@
   border-radius: var(--tls-form-control-group-border-radius);
   border: var(--tls-form-control-group-border-width) var(--tls-form-control-group-border-style) var(--tls-form-control-group-border-color);
 
-  background-color: var(--field-background);
+  background-color: var(--tls-form-control-group-background, var(--field-background));
 
   transition: border-color var(--motion-fast) var(--motion-ease-in-out),
-  background-color var(--motion-fast) var(--motion-ease-in-out),
-  box-shadow var(--motion-fast) var(--motion-ease-in-out);
+  background-color var(--motion-fast) var(--motion-ease-in-out);
 
   @include mixins.hover-capable {
-    &:hover {
-      --tls-form-control-group-border-color: var(--field-border-color-hover);
+    &:not(:focus-within):hover {
+      --tls-form-control-group-background: var(--field-background-hover);
     }
   }
 
   &:has(input.tls-form-control:focus),
+  &:has(textarea.tls-form-control:focus),
   &:has(.tls-select__trigger:focus),
   &:has(.tls-multi-select__trigger:focus),
   &:has(.tls-autocomplete__trigger:focus),
   &:has(.tls-date-time-picker__trigger:focus) {
-    border: 1px solid var(--field-border-color-focus);
-    box-shadow: 0 0 3px -1px var(--field-border-color-focus);
+    @include mixins.field-active(tls-form-control-group);
   }
 
   // The wrapper component (e.g. tls-input) is the flex item, so it must stretch.
@@ -123,9 +125,9 @@
   //
   // The rule is fixed: it marks where one region ends and the next begins, which is
   // structure and does not change with what the field is doing. State belongs to the
-  // field's own border, which surrounds the whole row and carries hover, error and
-  // disabled on its own; a rule that answered those as well would double the signal
-  // and read as a second, competing outline.
+  // field as a whole — its fill, and the ring around the whole row — so a rule that
+  // answered hover, error or disabled as well would double the signal and read as a
+  // second, competing outline.
   > .tls-form-control-addon--divider {
     align-self: stretch;
   }
@@ -183,15 +185,13 @@
     border-end-end-radius: var(--tls-form-control-group-inner-radius);
   }
 
-  // A disabled group keeps the resting border a plain disabled field keeps,
-  // stated here so it also outranks the hover rule: an inactive field neither
+  // A disabled group takes the thinned fill a plain disabled field takes, stated
+  // as a property so it also outranks the hover rule: an inactive field neither
   // stands out from the enabled fields around it nor answers the pointer. The
   // quieted color reaches the addons too, so an icon or a unit beside the value
   // recedes with it.
   &.tls-form-control.tls-form-control--disabled,
   &:has(.tls-form-control.tls-form-control.tls-form-control--disabled) {
-    --tls-form-control-group-border-color: var(--color-outline-variant);
-
     background-color: var(--field-background-disabled);
 
     color: var(--field-color-disabled);
@@ -207,6 +207,6 @@
   &:has(
     .tls-form-control:not(.tls-form-control--disabled).tls-form-control--show-error
   ) {
-    --tls-form-control-group-border-color: var(--color-danger);
+    @include mixins.field-refused(tls-form-control-group);
   }
 }

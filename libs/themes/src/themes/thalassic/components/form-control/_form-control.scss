@@ -1,12 +1,17 @@
 @use '../../mixins' as mixins;
 
+// A field is a fill with no border at rest: the border keeps its width, transparent,
+// so the ring a focused or refused field draws on it shifts nothing. Fill and
+// border color are read from custom properties the states write (see `field-ring`),
+// so a wrapper that resets them with plain properties still outranks every state.
 .tls-form-control {
   --tls-form-control-border-width: 1px;
   --tls-form-control-border-style: solid;
-  --tls-form-control-border-color: var(--color-outline-variant);
+  --tls-form-control-border-color: transparent;
+  --tls-form-control-ring-color: var(--field-ring-color);
 
   color: var(--color-on-surface);
-  background-color: var(--field-background);
+  background-color: var(--tls-form-control-background, var(--field-background));
 
   // A field's value does not inherit alignment from the text around it, so a
   // field set in a column of figures states it through this property.
@@ -26,19 +31,20 @@
 
   transition:
     border-color var(--motion-fast) var(--motion-ease-in-out),
-    background-color var(--motion-fast) var(--motion-ease-in-out),
-    box-shadow var(--motion-fast) var(--motion-ease-in-out);
+    background-color var(--motion-fast) var(--motion-ease-in-out);
 
+  // Hover deepens the fill a step; a field already holding the caret keeps its
+  // focused look under a resting pointer.
   @include mixins.hover-capable {
-    &:not(.tls-form-control--disabled):hover {
-      --tls-form-control-border-color: var(--field-border-color-hover);
+    &:not(.tls-form-control--disabled):not(:focus-within):hover {
+      --tls-form-control-background: var(--field-background-hover);
     }
   }
 
   &:focus {
     outline: none;
-    border: var(--tls-form-control-border-width) solid var(--field-border-color-focus);
-    box-shadow: 0 0 3px -1px var(--field-border-color-focus);
+
+    @include mixins.field-active(tls-form-control);
   }
 
   &::placeholder,
@@ -62,39 +68,33 @@
     }
   }
 
-  // A refused value is marked by the border and the message beneath the field;
-  // the value and placeholder keep their own colors, so what was typed stays as
-  // legible as before and reads as needing attention rather than as wrong text.
+  // A refused value is marked by a danger ring and the message beneath the field,
+  // at rest and while focused alike; the value and placeholder keep their own
+  // colors, so what was typed stays as legible as before and reads as needing
+  // attention rather than as wrong text.
   &:not(.tls-form-control--disabled).tls-form-control--show-error {
-    --tls-form-control-border-color: var(--color-danger);
+    @include mixins.field-refused(tls-form-control);
   }
 
   // Plain: the field is dressed as the text around it and only reveals itself
-  // as a field under the pointer or the caret. The border keeps its width and
-  // goes transparent rather than away, so nothing shifts when focus draws it.
-  // Type is inherited from wherever the field sits — a title-sized field is a
-  // title-sized wrapper — instead of the size step's label scale.
+  // as a field — the field's own fill — under the pointer or while it holds the
+  // caret, with the ring on top when focus came by keyboard. Type is inherited
+  // from wherever the field sits — a title-sized field is a title-sized wrapper —
+  // instead of the size step's label scale.
   &.tls-form-control--plain {
-    --tls-form-control-border-color: transparent;
-
-    background-color: transparent;
+    --tls-form-control-background: transparent;
 
     font: inherit;
     letter-spacing: inherit;
 
-    // A refused value keeps its outline: only a field with nothing to report
-    // hides its border under the pointer. A focused field is excluded too, so
-    // a pointer left resting on it cannot tint the surface being typed on.
     @include mixins.hover-capable {
-      &:not(.tls-form-control--disabled):not(.tls-form-control--show-error):not(:focus):hover {
-        --tls-form-control-border-color: transparent;
-
-        background-color: var(--color-surface-container);
+      &:not(.tls-form-control--disabled):not(:focus-within):hover {
+        --tls-form-control-background: var(--field-background);
       }
     }
 
     &:focus {
-      background-color: var(--field-background);
+      --tls-form-control-background: var(--field-background);
     }
   }
 }

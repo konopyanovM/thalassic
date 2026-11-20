@@ -1,3 +1,5 @@
+@use 'field-ring' as *;
+
 // The field-shaped trigger anatomy shared by panel-holding controls
 // (tls-select, tls-picker-field): the form-control frame arranged around a
 // start-aligned value and an end glyph — a chevron that turns while the panel
@@ -29,8 +31,7 @@
     }
 
     &:focus-within {
-      border: var(--tls-form-control-border-width) solid var(--field-border-color-focus);
-      box-shadow: 0 0 3px -1px var(--field-border-color-focus);
+      @include field-active(tls-form-control);
     }
   }
 

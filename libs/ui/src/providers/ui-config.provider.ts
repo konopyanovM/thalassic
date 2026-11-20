@@ -1,5 +1,7 @@
+import { InputModalityDetector } from '@angular/cdk/a11y';
 import { isPlatformBrowser } from '@angular/common';
 import {
+  DestroyRef,
   DOCUMENT,
   EnvironmentProviders,
   inject,
@@ -192,6 +194,24 @@ export const provideThalassicUIConfig = (
       if (!accessibility.enlargeTouchControls) return;
       if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
       inject(DOCUMENT).documentElement.setAttribute('data-touch-controls', 'large');
+    }),
+    // Reflect how focus arrived — by keyboard, mouse or touch — onto the document
+    // root, so a style can mark keyboard focus alone. The browser's own
+    // `:focus-visible` cannot: a text field matches it on a click too, since it
+    // takes typing. Read at the moment focus moves rather than kept up to date,
+    // so typing into a field that was clicked does not turn it into keyboard
+    // focus. Absent until focus first moves, which styles read as keyboard, so
+    // nothing loses its focus mark before the origin is known.
+    provideEnvironmentInitializer(() => {
+      if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+      const document = inject(DOCUMENT);
+      const inputModalityDetector = inject(InputModalityDetector);
+      const onFocusIn = (): void => {
+        const modality = inputModalityDetector.mostRecentModality;
+        if (modality) document.documentElement.setAttribute('data-focus-origin', modality);
+      };
+      document.addEventListener('focusin', onFocusIn, true);
+      inject(DestroyRef).onDestroy(() => document.removeEventListener('focusin', onFocusIn, true));
     }),
     // Cross-cutting form defaults
     {

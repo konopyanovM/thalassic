@@ -6,10 +6,10 @@
 
     overflow: hidden;
 
-    @include mixins.hover-capable {
-      &:not(.tls-form-control--disabled):not(.tls-form-control--show-error):hover {
-        --tls-form-control-border-color: var(--color-outline-variant);
-      }
+    // The text is typed into an editable area inside, so the editor is ringed
+    // while focus is anywhere within it, as a lone field is on its own focus.
+    &:focus-within {
+      @include mixins.field-active(tls-form-control);
     }
   }
 
