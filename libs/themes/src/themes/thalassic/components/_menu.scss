@@ -202,6 +202,9 @@
   // indicator. Rows grow to comfortable touch height: on the viewports that
   // present a sheet the pointer is a finger.
   &--sheet {
+    // Pinned to the bottom edge, the menu is a sheet, so it takes the surface
+    // every sheet shares rather than a floating overlay's.
+    --tls-menu-background: var(--surface-sheet);
     --tls-menu-grabber-length: var(--grabber-length);
     --tls-menu-grabber-thickness: var(--grabber-thickness);
     --tls-menu-grabber-inset: var(--grabber-inset);
