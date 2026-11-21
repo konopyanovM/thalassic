@@ -1,5 +1,12 @@
-/** `date-fns` format token for the trigger label in `calendar` mode, e.g. "Jul 20, 2026". */
-export const DATE_LABEL_FORMAT = 'MMM d, yyyy';
+/**
+ * Parts of the trigger label's date, e.g. "Jul 20, 2026" — a skeleton the locale orders, so
+ * Russian reads `20 июл. 2026 г.`.
+ */
+export const DATE_LABEL_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+};
 
 /**
  * `date-fns` format token for a month standing alone — the trigger label in `month-picker`

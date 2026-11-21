@@ -18,6 +18,7 @@ import {
 import { Day, format, isAfter, isBefore } from 'date-fns';
 import { FORM_CONTROL, ValueFormControl } from '../../../abstract/form';
 import {
+  formatSkeleton,
   formatStandalone,
   injectWeekDays,
   injectWeekStartsOn,
@@ -31,7 +32,7 @@ import { Loader } from '../../loader';
 import { Popover } from '../../popover';
 import { DatePickerCalendar } from './calendar';
 import {
-  DATE_LABEL_FORMAT,
+  DATE_LABEL_OPTIONS,
   MONTH_LABEL_FORMAT,
   TIME_LABEL_FORMAT_12,
   TIME_LABEL_FORMAT_24,
@@ -147,13 +148,14 @@ export class DateTimePicker extends ValueFormControl<Date | null> {
     const value = this.value();
     if (!value) return this.placeholder();
     const mode = this.mode();
-    if (mode === 'calendar') return format(value, DATE_LABEL_FORMAT, this._dateOptions);
+    const dateLabel = formatSkeleton(value, DATE_LABEL_OPTIONS, this._locale.dateFns);
+    if (mode === 'calendar') return dateLabel;
     if (mode === 'month-picker') {
       return formatStandalone(value, MONTH_LABEL_FORMAT, this._locale.dateFns);
     }
     if (mode === 'year-picker') return format(value, YEAR_LABEL_FORMAT, this._dateOptions);
     if (mode === 'time-picker') return format(value, this._timeFormat, this._dateOptions);
-    return format(value, `${DATE_LABEL_FORMAT} ${this._timeFormat}`, this._dateOptions);
+    return `${dateLabel} ${format(value, this._timeFormat, this._dateOptions)}`;
   });
 
   /**

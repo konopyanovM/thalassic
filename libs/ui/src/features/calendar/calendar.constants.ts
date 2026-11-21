@@ -29,8 +29,23 @@ export const MONTH_TITLE_FORMAT = 'LLLL yyyy';
 /** `date-fns` format token for a day-of-month number. */
 export const DAY_NUMBER_FORMAT = 'd';
 
-/** `date-fns` format token for the single-day view title, e.g. "Monday, July 20, 2026". */
-export const DAY_TITLE_FORMAT = 'EEEE, MMMM d, yyyy';
+/**
+ * Parts of the single-day view title, e.g. "Monday, July 20, 2026" — a skeleton the locale
+ * orders, so Russian reads `Понедельник, 20 июля 2026 г.`.
+ */
+export const DAY_TITLE_OPTIONS: Intl.DateTimeFormatOptions = {
+  weekday: 'long',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+};
+
+/** Parts of the week view title, a span the locale writes, e.g. "Jul 20 – 26, 2026". */
+export const WEEK_TITLE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+};
 
 /** Pixel height of one hour row in the week/day time-grid; drives event positioning too. */
 export const HOUR_HEIGHT = 48;
@@ -59,8 +74,8 @@ export const EVENT_TIME_FORMAT_24 = 'HH:mm';
 /** `date-fns` format token for an agenda day's weekday standing alone, e.g. "Wednesday". */
 export const AGENDA_WEEKDAY_FORMAT = 'cccc';
 
-/** `date-fns` format token for an agenda day's date, e.g. "Jul 22". */
-export const AGENDA_DATE_FORMAT = 'MMM d';
+/** Parts of an agenda day's date, ordered by the locale, e.g. "Jul 22" or Russian `22 июл.`. */
+export const AGENDA_DATE_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
 
 /** Pointers that may page the calendar with a swipe; with a mouse a drag means selection or a click. */
 export const SWIPE_POINTER_TYPES = ['touch', 'pen'];

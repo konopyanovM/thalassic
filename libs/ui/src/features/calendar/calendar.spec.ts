@@ -529,6 +529,27 @@ describe('Calendar week start', () => {
     expect(title?.textContent?.trim()).toBe('Июль 2026');
   });
 
+  it('titles a week and a day in the order the locale writes them', async () => {
+    const fixture = createCalendar([
+      { provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } },
+      provideWeekStartsOn(() => signal<Day>(1)),
+    ]);
+    const title = () =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.tls-calendar__title')
+        ?.textContent?.replace(/\s+/gu, ' ')
+        .replace(/ ?[–—] ?/gu, ' - ')
+        .trim();
+
+    fixture.componentRef.setInput('view', 'week');
+    await fixture.whenStable();
+    expect(title()).toBe('20 - 26 июл. 2026 г.');
+
+    fixture.componentRef.setInput('view', 'day');
+    await fixture.whenStable();
+    expect(title()).toBe('Понедельник, 20 июля 2026 г.');
+  });
+
   it('re-emits rangeChange when the token changes', async () => {
     const source = signal<Day>(0);
     const fixture = createCalendar([provideWeekStartsOn(() => source)]);

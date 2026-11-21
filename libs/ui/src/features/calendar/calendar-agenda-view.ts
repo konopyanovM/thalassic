@@ -9,14 +9,18 @@ import {
   Signal,
   TemplateRef,
 } from '@angular/core';
-import { eachDayOfInterval, endOfMonth, format, isSameDay, startOfMonth } from 'date-fns';
-import { formatStandalone, localeFormatOptions, LOCALE_CONFIG } from '../../abstract/locale';
+import { eachDayOfInterval, endOfMonth, isSameDay, startOfMonth } from 'date-fns';
+import {
+  formatSkeleton,
+  formatStandalone,
+  LOCALE_CONFIG,
+} from '../../abstract/locale';
 import { NOW_REFRESH_INTERVAL_MS } from '../../constants';
 import { createDaySignal, createNowSignal } from '../../utils';
 import { RippleDirective } from '../ripple';
 import { CalendarEventItem } from './calendar-event';
 import {
-  AGENDA_DATE_FORMAT,
+  AGENDA_DATE_OPTIONS,
   AGENDA_WEEKDAY_FORMAT,
 } from './calendar.constants';
 import { CALENDAR_CONFIG } from './calendar.token';
@@ -64,7 +68,6 @@ export class CalendarAgendaView {
 
   // State
   protected readonly noEventsLabel: string = this._config.labels.noEvents;
-  private readonly _dateOptions = localeFormatOptions(this._locale);
   /** Today, so the today marker moves across midnight and the list rebuilds only then. */
   private readonly _today = createDaySignal(createNowSignal(NOW_REFRESH_INTERVAL_MS));
 
@@ -78,7 +81,7 @@ export class CalendarAgendaView {
       .map(date => ({
         date,
         weekday: formatStandalone(date, AGENDA_WEEKDAY_FORMAT, this._locale.dateFns),
-        dateLabel: format(date, AGENDA_DATE_FORMAT, this._dateOptions),
+        dateLabel: formatSkeleton(date, AGENDA_DATE_OPTIONS, this._locale.dateFns),
         isToday: isSameDay(date, today),
         events: eventsForDay(date, events),
       }))

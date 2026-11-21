@@ -23,7 +23,6 @@ import {
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
-  format,
   isAfter,
   isSameDay,
   isSameMonth,
@@ -34,11 +33,13 @@ import {
 } from 'date-fns';
 import { SwipeDirective, SwipeEvent } from '@thalassic/core';
 import {
+  formatSkeleton,
+  formatSkeletonRange,
   formatStandalone,
   injectWeekDays,
   injectWeekStartsOn,
-  localeFormatOptions,
   LOCALE_CONFIG,
+  titlecaseFirstWord,
 } from '../../abstract/locale';
 import { Button } from '../button';
 import { ToggleGroup } from '../form/toggle-group';
@@ -51,11 +52,12 @@ import { CalendarMonthView } from './calendar-month-view';
 import { CalendarTimeGrid } from './calendar-time-grid';
 import { CalendarLabels } from './calendar.config';
 import {
-  DAY_TITLE_FORMAT,
+  DAY_TITLE_OPTIONS,
   DAYS_PER_WEEK,
   MONTH_TITLE_FORMAT,
   NO_PEEK_WEEKS,
   SWIPE_POINTER_TYPES,
+  WEEK_TITLE_OPTIONS,
 } from './calendar.constants';
 import { CALENDAR_CONFIG } from './calendar.token';
 import {
@@ -111,7 +113,9 @@ export class Calendar {
   public readonly hourStart: InputSignal<number> = input<number>(this._config.hourStart);
   public readonly hourEnd: InputSignal<number> = input<number>(this._config.hourEnd);
   public readonly showAllDayRow: InputSignal<boolean> = input<boolean>(this._config.showAllDayRow);
-  public readonly maxEventsPerDay: InputSignal<number> = input<number>(this._config.maxEventsPerDay);
+  public readonly maxEventsPerDay: InputSignal<number> = input<number>(
+    this._config.maxEventsPerDay,
+  );
   /**
    * Views the switcher offers, in the order they appear. Narrowing it to one entry hides the
    * switcher, and the active view is pulled back into the set whenever it falls outside.
@@ -200,7 +204,8 @@ export class Calendar {
 
   protected readonly swipePointerTypes = SWIPE_POINTER_TYPES;
 
-  protected readonly eventTemplate = contentChild<TemplateRef<CalendarEventContext>>('eventTemplate');
+  protected readonly eventTemplate =
+    contentChild<TemplateRef<CalendarEventContext>>('eventTemplate');
   protected readonly dayTemplate = contentChild<TemplateRef<CalendarDayContext>>('dayTemplate');
   /**
    * Replaces the built-in header with the consumer's own, handed the period and the navigation
@@ -210,7 +215,6 @@ export class Calendar {
   protected readonly headerTemplate =
     contentChild<TemplateRef<CalendarHeaderContext>>('headerTemplate');
 
-  private readonly _dateOptions = localeFormatOptions(this._locale);
   /** Today, so the "Today" affordance stays correct across midnight. */
   private readonly _today = createDaySignal(createNowSignal(NOW_REFRESH_INTERVAL_MS));
 
@@ -292,7 +296,10 @@ export class Calendar {
       case 'week':
         return this._weekTitle(activeDate);
       case 'day':
-        return format(activeDate, DAY_TITLE_FORMAT, this._dateOptions);
+        return titlecaseFirstWord(
+          formatSkeleton(activeDate, DAY_TITLE_OPTIONS, this._locale.dateFns),
+          this._locale.dateFns,
+        );
       default:
         return formatStandalone(activeDate, MONTH_TITLE_FORMAT, this._locale.dateFns);
     }
@@ -324,7 +331,10 @@ export class Calendar {
       }
       case 'agenda': {
         // The agenda lists the calendar month proper, not the padded grid window.
-        return { start: startOfMonth(activeDate), end: startOfDay(addDays(endOfMonth(activeDate), 1)) };
+        return {
+          start: startOfMonth(activeDate),
+          end: startOfDay(addDays(endOfMonth(activeDate), 1)),
+        };
       }
       default: {
         // The month grid's whole window, peek weeks included, so every day it draws is covered.
@@ -408,6 +418,6 @@ export class Calendar {
 
   private _weekTitle(activeDate: Date): string {
     const { start, end } = this._weekBounds(activeDate);
-    return `${format(start, 'MMM d', this._dateOptions)} – ${format(end, 'MMM d, yyyy', this._dateOptions)}`;
+    return formatSkeletonRange(start, end, WEEK_TITLE_OPTIONS, this._locale.dateFns);
   }
 }

@@ -7,6 +7,8 @@ export {
   DEFAULT_FORM_CONTROL_CONFIG,
   WEEK_STARTS_ON,
   provideWeekStartsOn,
+  formatSkeleton,
+  formatSkeletonRange,
   formatStandalone,
   titlecaseFirstWord,
 } from './abstract';

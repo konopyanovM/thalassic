@@ -284,4 +284,18 @@ describe('DateTimePicker week start', () => {
     );
     expect(header?.textContent?.trim()).toBe('Июль 2026');
   });
+
+  it('labels a chosen date in the order the locale writes it', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [{ provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } }],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.value.set(new Date(2026, 6, 20));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const label = (fixture.nativeElement as HTMLElement).querySelector('.tls-date-time-picker__value');
+    expect(label?.textContent?.replace(/\s+/gu, ' ').trim()).toBe('20 июл. 2026 г.');
+  });
 });

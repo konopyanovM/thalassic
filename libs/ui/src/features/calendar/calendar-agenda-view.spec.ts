@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ru } from 'date-fns/locale';
+import { LOCALE_CONFIG } from '../../abstract/locale';
 import { CalendarAgendaView } from './calendar-agenda-view';
 import { CalendarEvent } from './calendar.types';
 
@@ -50,5 +52,24 @@ describe('CalendarAgendaView', () => {
     ]);
     await fixture.whenStable();
     expect(query('.tls-calendar-agenda-view__day').length).toBe(1);
+  });
+});
+
+describe('CalendarAgendaView in another locale', () => {
+  it('dates a day in the order the locale writes it', async () => {
+    TestBed.configureTestingModule({
+      imports: [CalendarAgendaView],
+      providers: [{ provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } }],
+    });
+    const fixture = TestBed.createComponent(CalendarAgendaView);
+    fixture.componentRef.setInput('activeDate', new Date(2026, 6, 20));
+    fixture.componentRef.setInput('events', [{ id: '1', title: 'A', start: new Date(2026, 6, 3) }]);
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const label = element.querySelector('.tls-calendar-agenda-view__date-label');
+    const weekday = element.querySelector('.tls-calendar-agenda-view__weekday');
+    expect(label?.textContent?.replace(/\s+/gu, ' ').trim()).toBe('3 июл.');
+    expect(weekday?.textContent?.trim()).toBe('Пятница');
   });
 });
