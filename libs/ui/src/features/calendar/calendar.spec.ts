@@ -4,6 +4,31 @@ import { Calendar } from './calendar';
 import { DAYS_PER_WEEK, MAX_DAY_MARKERS, MONTH_GRID_ROWS } from './calendar.constants';
 import { CalendarEvent, CalendarRange } from './calendar.types';
 
+@Component({
+  imports: [Calendar],
+  template: `
+    <tls-calendar [activeDate]="activeDate" [minDate]="minDate">
+      <ng-template
+        #headerTemplate
+        let-title
+        let-previous="previous"
+        let-next="next"
+        let-canGoPrevious="canGoPrevious"
+      >
+        <div class="custom-header">
+          <span class="custom-title">{{ title }}</span>
+          <button class="custom-previous" [disabled]="!canGoPrevious" (click)="previous()">Back</button>
+          <button class="custom-next" (click)="next()">Forward</button>
+        </div>
+      </ng-template>
+    </tls-calendar>
+  `,
+})
+class CustomHeaderHost {
+  public readonly activeDate = new Date(2026, 6, 20);
+  public readonly minDate = new Date(2026, 6, 15);
+}
+
 describe('Calendar', () => {
   let component: Calendar;
   let fixture: ComponentFixture<Calendar>;
@@ -352,6 +377,23 @@ describe('Calendar', () => {
       await fixture.whenStable();
       expect(queryPrevious()?.disabled).toBe(false);
     });
+  });
+
+  it('draws a header template in place of its own, handing it the period and the paging', async () => {
+    const hostFixture = TestBed.createComponent(CustomHeaderHost);
+    await hostFixture.whenStable();
+    const element: HTMLElement = hostFixture.nativeElement;
+    const button = (name: string) => element.querySelector<HTMLButtonElement>(`.custom-${name}`);
+
+    expect(element.querySelector('.tls-calendar__header')).toBeNull();
+    expect(element.querySelector('.custom-title')?.textContent).toContain('July 2026');
+    expect(button('previous')?.disabled).toBe(true);
+
+    button('next')?.click();
+    await hostFixture.whenStable();
+
+    expect(element.querySelector('.custom-title')?.textContent).toContain('August 2026');
+    expect(button('previous')?.disabled).toBe(false);
   });
 
   it('exposes no selection while no date is selected', () => {

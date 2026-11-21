@@ -1,4 +1,8 @@
-@if (showsHeader()) {
+@if (headerTemplate(); as template) {
+  @if (showHeader()) {
+    <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="headerContext()" />
+  }
+} @else if (showsHeader()) {
   <div class="tls-calendar__header">
     @if (showNavigation()) {
       <div class="tls-calendar__nav">

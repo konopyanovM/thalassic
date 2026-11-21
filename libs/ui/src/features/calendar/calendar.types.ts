@@ -53,6 +53,28 @@ export interface CalendarEventContext {
 }
 
 /**
+ * Context handed to a consumer's header template, which replaces the calendar's own header: the
+ * period on screen and the navigation the default header offers, with the states that govern it,
+ * so a header of any design pages the calendar exactly as the built-in one does.
+ */
+export interface CalendarHeaderContext {
+  /** The period on screen, formatted for the active locale ("November 2026"). */
+  $implicit: string;
+  /** The view on screen, which sets how far the paging steps: a month, a week or a day. */
+  view: calendarView;
+  /** Whether an earlier period holds a day that can be picked; false at the one holding `minDate`. */
+  canGoPrevious: boolean;
+  /** Whether the period on screen already includes today, so going to today would change nothing. */
+  isViewingToday: boolean;
+  /** Moves to the previous period, never before the one holding `minDate`. */
+  previous: () => void;
+  /** Moves to the next period. */
+  next: () => void;
+  /** Brings today's period into view. */
+  today: () => void;
+}
+
+/**
  * Context object exposed to a consumer-provided month day-cell template slot. The slot replaces
  * what the cell renders — its number, event dots and "+N more" — while the cell element itself
  * keeps its grid semantics, selection and borders.

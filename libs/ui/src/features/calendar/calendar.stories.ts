@@ -211,6 +211,32 @@ export const FitHeight: Story = {
 };
 
 /**
+ * A header of the consumer's own design in place of the built-in one: a `#headerTemplate` is
+ * handed the period's title and the paging, with `canGoPrevious` and `isViewingToday` to drive
+ * its controls, so it pages the calendar exactly as the built-in header does.
+ */
+export const HeaderTemplate: Story = {
+  render: args => ({
+    props: args,
+    template: `
+      <tls-calendar ${argsToTemplate(args)} [views]="['month']">
+        <ng-template #headerTemplate let-title let-previous="previous" let-next="next"
+          let-today="today" let-isViewingToday="isViewingToday">
+          <div style="display: flex; align-items: center; gap: 8px; padding-block: 8px">
+            <strong style="flex: 1">{{ title }}</strong>
+            <button type="button" (click)="previous()">Previous</button>
+            <button type="button" (click)="next()">Next</button>
+            @if (!isViewingToday) {
+              <button type="button" (click)="today()">Today</button>
+            }
+          </div>
+        </ng-template>
+      </tls-calendar>
+    `,
+  }),
+};
+
+/**
  * Limits which days can be picked: `minDate` disables every day before it and stops the previous
  * control at its month, and `dateFilter` turns away any other day. A disabled day stays in the
  * keyboard's path and is announced as unavailable, but picks nothing.

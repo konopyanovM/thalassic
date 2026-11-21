@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -57,6 +58,7 @@ import {
   CalendarDayContext,
   CalendarEvent,
   CalendarEventContext,
+  CalendarHeaderContext,
   CalendarPeekWeeks,
   CalendarRange,
   calendarView,
@@ -73,6 +75,7 @@ import { resolvePeekWeeks } from './resolve-peek-weeks';
     CalendarTimeGrid,
     CalendarAgendaView,
     Icon,
+    NgTemplateOutlet,
     SwipeDirective,
   ],
   host: {
@@ -183,6 +186,13 @@ export class Calendar {
 
   protected readonly eventTemplate = contentChild<TemplateRef<CalendarEventContext>>('eventTemplate');
   protected readonly dayTemplate = contentChild<TemplateRef<CalendarDayContext>>('dayTemplate');
+  /**
+   * Replaces the built-in header with the consumer's own, handed the period and the navigation
+   * through {@link CalendarHeaderContext}. Shown while `showHeader` is on; the switches for the
+   * built-in header's parts do not apply to it.
+   */
+  protected readonly headerTemplate =
+    contentChild<TemplateRef<CalendarHeaderContext>>('headerTemplate');
 
   private readonly _dateOptions = localeFormatOptions(this._locale);
   /** Today, so the "Today" affordance stays correct across midnight. */
@@ -260,6 +270,17 @@ export class Calendar {
         return format(activeDate, MONTH_TITLE_FORMAT, this._dateOptions);
     }
   });
+
+  /** What a consumer's header template is handed; rebuilt as the period or its limits change. */
+  protected readonly headerContext: Signal<CalendarHeaderContext> = computed(() => ({
+    $implicit: this.title(),
+    view: this.view(),
+    canGoPrevious: this.canGoPrevious(),
+    isViewingToday: this.isViewingToday(),
+    previous: () => this.previous(),
+    next: () => this.next(),
+    today: () => this.today(),
+  }));
 
   protected readonly visibleRange: Signal<CalendarRange> = computed(() => {
     const activeDate = this.activeDate();

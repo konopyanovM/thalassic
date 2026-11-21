@@ -1,8 +1,10 @@
-// The surfaces above the page, in the order they rise: a panel lying on it,
-// then a layer floating over both. Each is lighter than what it rises from in
-// both modes, as though catching more light. Declared on any dark scope rather
-// than only the root, so a region themed dark on its own lifts its surfaces to
-// match.
+// The surfaces above the page: a panel lying on it, a layer pinned to an edge
+// of the screen, and a layer floating over the page and its panels. A panel
+// and a floating layer are each lighter than what they rise from in both
+// modes, as though catching more light; a layer pinned to an edge is set apart
+// by that edge and the backdrop instead. Declared on any dark scope rather
+// than only the root, so a region themed dark on its own lifts its surfaces
+// to match.
 //
 // A panel on the page. The lowest container does that in light mode, where it
 // is the brightest surface; in dark mode it is the darkest and would sink a
@@ -16,13 +18,12 @@
 }
 
 // A layer floating over the page and its panels: a menu, a popover, the panel
-// a field opens, a dialog, a drawer, a sheet. In light mode its shadow lifts
-// it, so it shares the brightest surface with the panels it covers. In dark
-// mode a shadow has nothing to darken and tells nothing apart, so the layer
-// reads as nearer by its tone alone — and since it most often opens over a
-// panel rather than the bare page, it takes the highest container, a clear
-// step above the panel's rather than the adjacent one, which leaves the two
-// nearly indistinguishable.
+// a field opens, a dialog. In light mode its shadow lifts it, so it shares the
+// brightest surface with the panels it covers. In dark mode a shadow has
+// nothing to darken and tells nothing apart, so the layer reads as nearer by
+// its tone alone — and since it most often opens over a panel rather than the
+// bare page, it takes the highest container, a clear step above the panel's
+// rather than the adjacent one, which leaves the two nearly indistinguishable.
 :root {
   --surface-overlay: var(--color-surface-container-lowest);
 }
