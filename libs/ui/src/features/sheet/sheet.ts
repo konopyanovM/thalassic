@@ -3,7 +3,7 @@ import { coerceArray } from '@angular/cdk/coercion';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { Overlay, OverlayContainer, OverlayRef } from '@angular/cdk/overlay';
 import { DomPortal } from '@angular/cdk/portal';
-import { ViewportRuler } from '@angular/cdk/scrolling';
+import { CdkScrollable, ViewportRuler } from '@angular/cdk/scrolling';
 import {
   afterNextRender,
   booleanAttribute,
@@ -67,7 +67,7 @@ import { SheetDetent, sheetFocusRestoreTarget } from './sheet.types';
 @Component({
   selector: 'tls-sheet',
   exportAs: 'tlsSheet',
-  imports: [NgTemplateOutlet, PanDirective],
+  imports: [NgTemplateOutlet, PanDirective, CdkScrollable],
   templateUrl: './sheet.html',
   host: {
     // Nothing renders in place — the panel lives in the overlay — so the host

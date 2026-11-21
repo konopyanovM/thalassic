@@ -40,7 +40,9 @@
     >
       <ng-container [ngTemplateOutlet]="headerTemplate().templateRef" />
     </button>
-    <div class="tls-sheet__body" #body [id]="bodyId">
+    <!-- A CDK scroll container, so a panel anchored to a field inside the body
+         follows the field when the body scrolls. -->
+    <div class="tls-sheet__body" #body cdkScrollable [id]="bodyId">
       <div class="tls-sheet__content" #content>
         <ng-content />
       </div>

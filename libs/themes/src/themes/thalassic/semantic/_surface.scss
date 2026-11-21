@@ -22,14 +22,15 @@
 // brightest surface with the panels it covers. In dark mode a shadow has
 // nothing to darken and tells nothing apart, so the layer reads as nearer by
 // its tone alone — and since it most often opens over a panel rather than the
-// bare page, it takes the highest container, a clear step above the panel's
-// rather than the adjacent one, which leaves the two nearly indistinguishable.
+// bare page, it takes the container one step above the panel's. The highest
+// container lifts it further but turns a large layer into a milky grey slab on
+// which an option's hover wash barely registers.
 :root {
   --surface-overlay: var(--color-surface-container-lowest);
 }
 
 .tls-dark {
-  --surface-overlay: var(--color-surface-container-highest);
+  --surface-overlay: var(--color-surface-container-high);
 }
 
 // A layer pinned to an edge of the screen: a drawer, a sheet, a menu shown as
