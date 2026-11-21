@@ -34,6 +34,7 @@ import {
 } from 'date-fns';
 import { SwipeDirective, SwipeEvent } from '@thalassic/core';
 import {
+  formatStandalone,
   injectWeekDays,
   injectWeekStartsOn,
   localeFormatOptions,
@@ -293,7 +294,7 @@ export class Calendar {
       case 'day':
         return format(activeDate, DAY_TITLE_FORMAT, this._dateOptions);
       default:
-        return format(activeDate, MONTH_TITLE_FORMAT, this._dateOptions);
+        return formatStandalone(activeDate, MONTH_TITLE_FORMAT, this._locale.dateFns);
     }
   });
 

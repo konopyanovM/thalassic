@@ -19,17 +19,17 @@ describe('localeWeekDays', () => {
     expect(localeWeekDays({ hourCycle: 'locale' }, 'abbreviated')[0]).toBe('Sun');
   });
 
-  it("names the days in the locale's own language", () => {
+  it("names the days in the locale's own language, each standing alone capitalized", () => {
     expect(localeWeekDays({ dateFns: ru, hourCycle: 'locale' }, 'short')).toEqual([
-      'вс',
-      'пн',
-      'вт',
-      'ср',
-      'чт',
-      'пт',
-      'сб',
+      'Вс',
+      'Пн',
+      'Вт',
+      'Ср',
+      'Чт',
+      'Пт',
+      'Сб',
     ]);
-    expect(localeWeekDays({ dateFns: kk, hourCycle: 'locale' }, 'short')[1]).toBe('дс');
+    expect(localeWeekDays({ dateFns: kk, hourCycle: 'locale' }, 'short')[1]).toBe('Дс');
   });
 });
 
@@ -42,7 +42,7 @@ describe('injectWeekDays', () => {
       providers: [{ provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } }],
     });
 
-    expect(resolve(undefined, undefined)()[1]).toBe('пн');
+    expect(resolve(undefined, undefined)()[1]).toBe('Пн');
   });
 
   it('the component config wins over the locale', () => {

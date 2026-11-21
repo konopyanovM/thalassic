@@ -4,8 +4,8 @@ export const DAYS_PER_WEEK = 7;
 /** Lowest meaningful step count: an empty step plus a single activity step. */
 export const MIN_LEVELS = 2;
 
-/** `date-fns` format token for a month heading above the week columns, e.g. "Jul". */
-export const MONTH_LABEL_FORMAT = 'MMM';
+/** `date-fns` format token for a month heading above the week columns, standing alone, e.g. "Jul". */
+export const MONTH_LABEL_FORMAT = 'LLL';
 
 /** `date-fns` format token for a day's accessible name, e.g. "July 20th, 2026". */
 export const DAY_LABEL_FORMAT = 'PPP';

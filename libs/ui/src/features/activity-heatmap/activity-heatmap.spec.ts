@@ -178,6 +178,6 @@ describe('ActivityHeatmap week start', () => {
     const labels = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.tls-activity-heatmap__weekday'),
     ).map(weekday => weekday.textContent?.trim() ?? '');
-    expect(labels[0]).toBe('пнд');
+    expect(labels[0]).toBe('Пнд');
   });
 });

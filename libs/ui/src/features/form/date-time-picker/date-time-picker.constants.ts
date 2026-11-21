@@ -1,8 +1,14 @@
 /** `date-fns` format token for the trigger label in `calendar` mode, e.g. "Jul 20, 2026". */
 export const DATE_LABEL_FORMAT = 'MMM d, yyyy';
 
-/** `date-fns` format token for the trigger label in `month-picker` mode, e.g. "July 2026". */
-export const MONTH_LABEL_FORMAT = 'MMMM yyyy';
+/**
+ * `date-fns` format token for a month standing alone — the trigger label in `month-picker`
+ * mode and the day grid's heading — e.g. "July 2026".
+ */
+export const MONTH_LABEL_FORMAT = 'LLLL yyyy';
+
+/** `date-fns` format token for a month's name in the month list, standing alone, e.g. "Jul". */
+export const MONTH_OPTION_FORMAT = 'LLL';
 
 /** `date-fns` format token for the trigger label in `year-picker` mode, e.g. "2026". */
 export const YEAR_LABEL_FORMAT = 'yyyy';

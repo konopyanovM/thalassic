@@ -20,7 +20,8 @@ import {
   startOfDay,
   subMonths,
 } from 'date-fns';
-import { LOCALE_CONFIG, localeFormatOptions } from '../../../../abstract/locale';
+import { formatStandalone, LOCALE_CONFIG, localeFormatOptions } from '../../../../abstract/locale';
+import { MONTH_LABEL_FORMAT } from '../date-time-picker.constants';
 import { NOW_REFRESH_INTERVAL_MS } from '../../../../constants';
 import {
   buildMonthDays,
@@ -67,7 +68,7 @@ export class DatePickerCalendar {
   );
 
   protected readonly headerLabel: Signal<string> = computed(() =>
-    format(this.viewDate(), 'MMMM yyyy', this._dateOptions),
+    formatStandalone(this.viewDate(), MONTH_LABEL_FORMAT, this._locale.dateFns),
   );
 
   /**

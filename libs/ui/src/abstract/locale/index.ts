@@ -1,3 +1,4 @@
+export * from './format-standalone';
 export * from './hour-cycle';
 export * from './inject-week-days';
 export * from './inject-week-starts-on';

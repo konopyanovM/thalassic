@@ -7,6 +7,8 @@ export {
   DEFAULT_FORM_CONTROL_CONFIG,
   WEEK_STARTS_ON,
   provideWeekStartsOn,
+  formatStandalone,
+  titlecaseFirstWord,
 } from './abstract';
 export type { FormControlConfig, errorTrigger } from './abstract';
 export * from './features';

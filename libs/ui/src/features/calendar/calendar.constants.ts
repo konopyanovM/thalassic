@@ -19,8 +19,12 @@ export const DEFAULT_MAX_EVENTS_PER_DAY = 3;
  */
 export const MAX_DAY_MARKERS = 3;
 
-/** `date-fns` format token for the month/week/day title in the header. */
-export const MONTH_TITLE_FORMAT = 'MMMM yyyy';
+/**
+ * `date-fns` format token for the month title in the header, e.g. "July 2026". The month
+ * stands alone, so it takes the stand-alone token: Russian titles `Июль 2026`, not the
+ * genitive `июля` a date uses.
+ */
+export const MONTH_TITLE_FORMAT = 'LLLL yyyy';
 
 /** `date-fns` format token for a day-of-month number. */
 export const DAY_NUMBER_FORMAT = 'd';
@@ -52,8 +56,8 @@ export const EVENT_TIME_FORMAT_12 = 'h:mm a';
 /** `date-fns` format token for a 24-hour event start time, e.g. "09:30". */
 export const EVENT_TIME_FORMAT_24 = 'HH:mm';
 
-/** `date-fns` format token for an agenda day's weekday, e.g. "Wednesday". */
-export const AGENDA_WEEKDAY_FORMAT = 'EEEE';
+/** `date-fns` format token for an agenda day's weekday standing alone, e.g. "Wednesday". */
+export const AGENDA_WEEKDAY_FORMAT = 'cccc';
 
 /** `date-fns` format token for an agenda day's date, e.g. "Jul 22". */
 export const AGENDA_DATE_FORMAT = 'MMM d';

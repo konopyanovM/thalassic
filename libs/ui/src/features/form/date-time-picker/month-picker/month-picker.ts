@@ -9,7 +9,8 @@ import {
   Signal,
 } from '@angular/core';
 import { addYears, format, getMonth, getYear, isSameMonth, setMonth, subYears } from 'date-fns';
-import { localeFormatOptions, LOCALE_CONFIG } from '../../../../abstract/locale';
+import { formatStandalone, localeFormatOptions, LOCALE_CONFIG } from '../../../../abstract/locale';
+import { MONTH_OPTION_FORMAT } from '../date-time-picker.constants';
 import { Icon } from '../../../icon';
 import { RippleDirective } from '../../../ripple';
 
@@ -45,7 +46,11 @@ export class MonthPicker {
 
   // Protected methods
   protected getMonthLabel(monthIndex: number): string {
-    return format(setMonth(new Date(2000, 0, 1), monthIndex), 'MMM', this._dateOptions);
+    return formatStandalone(
+      setMonth(new Date(2000, 0, 1), monthIndex),
+      MONTH_OPTION_FORMAT,
+      this._locale.dateFns,
+    );
   }
 
   protected prevYear(): void {

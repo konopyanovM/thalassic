@@ -24,6 +24,7 @@ import {
   subMonths
 } from 'date-fns';
 import {
+  formatStandalone,
   injectWeekDays,
   injectWeekStartsOn,
   LOCALE_CONFIG,
@@ -221,7 +222,7 @@ export class ActivityHeatmap {
     const weekStarts = rows[0].days.map(day => day.date);
 
     return buildActivityMonthSegments(weekStarts, date =>
-      format(date, MONTH_LABEL_FORMAT, this._dateOptions),
+      formatStandalone(date, MONTH_LABEL_FORMAT, this._locale.dateFns),
     );
   });
 

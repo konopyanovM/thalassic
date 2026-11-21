@@ -18,6 +18,7 @@ import {
 import { Day, format, isAfter, isBefore } from 'date-fns';
 import { FORM_CONTROL, ValueFormControl } from '../../../abstract/form';
 import {
+  formatStandalone,
   injectWeekDays,
   injectWeekStartsOn,
   isHour12,
@@ -147,7 +148,9 @@ export class DateTimePicker extends ValueFormControl<Date | null> {
     if (!value) return this.placeholder();
     const mode = this.mode();
     if (mode === 'calendar') return format(value, DATE_LABEL_FORMAT, this._dateOptions);
-    if (mode === 'month-picker') return format(value, MONTH_LABEL_FORMAT, this._dateOptions);
+    if (mode === 'month-picker') {
+      return formatStandalone(value, MONTH_LABEL_FORMAT, this._locale.dateFns);
+    }
     if (mode === 'year-picker') return format(value, YEAR_LABEL_FORMAT, this._dateOptions);
     if (mode === 'time-picker') return format(value, this._timeFormat, this._dateOptions);
     return format(value, `${DATE_LABEL_FORMAT} ${this._timeFormat}`, this._dateOptions);

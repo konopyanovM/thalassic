@@ -10,7 +10,7 @@ import {
   TemplateRef,
 } from '@angular/core';
 import { eachDayOfInterval, endOfMonth, format, isSameDay, startOfMonth } from 'date-fns';
-import { localeFormatOptions, LOCALE_CONFIG } from '../../abstract/locale';
+import { formatStandalone, localeFormatOptions, LOCALE_CONFIG } from '../../abstract/locale';
 import { NOW_REFRESH_INTERVAL_MS } from '../../constants';
 import { createDaySignal, createNowSignal } from '../../utils';
 import { RippleDirective } from '../ripple';
@@ -77,7 +77,7 @@ export class CalendarAgendaView {
     return eachDayOfInterval({ start: startOfMonth(activeDate), end: endOfMonth(activeDate) })
       .map(date => ({
         date,
-        weekday: format(date, AGENDA_WEEKDAY_FORMAT, this._dateOptions),
+        weekday: formatStandalone(date, AGENDA_WEEKDAY_FORMAT, this._locale.dateFns),
         dateLabel: format(date, AGENDA_DATE_FORMAT, this._dateOptions),
         isToday: isSameDay(date, today),
         events: eventsForDay(date, events),

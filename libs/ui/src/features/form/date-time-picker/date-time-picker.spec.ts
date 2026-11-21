@@ -265,6 +265,23 @@ describe('DateTimePicker week start', () => {
     const firstWeekday = (fixture.nativeElement as HTMLElement)
       .querySelector('.tls-date-picker-calendar__weekday')
       ?.textContent?.trim();
-    expect(firstWeekday).toBe('пн');
+    expect(firstWeekday).toBe('Пн');
+  });
+
+  it('heads its month standing alone, capitalized, in the locale', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [{ provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } }],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.inline.set(true);
+    fixture.componentInstance.value.set(new Date(2026, 6, 20));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const header = (fixture.nativeElement as HTMLElement).querySelector(
+      '.tls-date-picker-calendar__header-button',
+    );
+    expect(header?.textContent?.trim()).toBe('Июль 2026');
   });
 });

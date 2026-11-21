@@ -516,7 +516,17 @@ describe('Calendar week start', () => {
     ]);
     await fixture.whenStable();
 
-    expect(firstWeekday(fixture)).toBe('пн');
+    expect(firstWeekday(fixture)).toBe('Пн');
+  });
+
+  it('titles a month standing alone, capitalized, in the locale', async () => {
+    const fixture = createCalendar([
+      { provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } },
+    ]);
+    await fixture.whenStable();
+
+    const title = (fixture.nativeElement as HTMLElement).querySelector('.tls-calendar__title');
+    expect(title?.textContent?.trim()).toBe('Июль 2026');
   });
 
   it('re-emits rangeChange when the token changes', async () => {
