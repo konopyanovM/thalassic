@@ -1,3 +1,4 @@
+import { InputModalityDetector } from '@angular/cdk/a11y';
 import {
   afterRenderEffect,
   computed,
@@ -6,17 +7,23 @@ import {
   DOCUMENT,
   ElementRef,
   inject,
+  Injector,
   input,
   InputSignal,
   InputSignalWithTransform,
   linkedSignal,
+  Renderer2,
   Signal,
+  signal,
   TemplateRef,
   viewChild,
   WritableSignal,
 } from '@angular/core';
+import { breakpoint, DRAG_DISMISS_POINTER_TYPES, ViewportService } from '@thalassic/core';
 import { VirtualScroll } from '../../features/virtual-scroll';
-import { createOverlayManager } from '../overlay';
+import { ConnectedOverlayConfig, createOverlayManager } from '../overlay';
+import { SheetDragDismissal } from '../sheet-motion';
+import { OPTION_SHEET_DRAG_PROPERTY } from './abstract-select.constants';
 import { selectTemplateContext } from './abstract-select.types';
 import { labelsOf } from './labels-of';
 import {
@@ -43,6 +50,14 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
   protected readonly overlay = createOverlayManager();
 
   private readonly _document: Document = inject(DOCUMENT);
+  private readonly _injector = inject(Injector);
+  private readonly _renderer = inject(Renderer2);
+  private readonly _inputModalityDetector = inject(InputModalityDetector);
+  /**
+   * Optional: only apps that call `provideViewport()` register it, and without it every list
+   * opens beside its field.
+   */
+  private readonly _viewportService = inject(ViewportService, { optional: true });
 
   private readonly triggerElement = viewChild<ElementRef<HTMLElement>>('trigger');
   private readonly panelTemplate = viewChild<TemplateRef<void>>('panel');
@@ -60,6 +75,12 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
    * describe a viewport that no longer exists once options arrive.
    */
   private _viewportWasCollapsed = true;
+
+  /**
+   * The option the list opened on — the current choice, or the first that can be chosen —
+   * which the first render of an open panel brings into view even while no option is active.
+   */
+  private _openingIndex = -1;
 
   /**
    * Keeps the active option visible inside the scrolling panel. Focus stays on the
@@ -92,7 +113,8 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
       virtualScroll.checkViewportSize();
     }
 
-    const index = this.activeIndex();
+    // A list opened with no active option still opens on the current choice.
+    const index = this.activeIndex() < 0 && !wasOpen ? this._openingIndex : this.activeIndex();
     if (index < 0) return;
 
     if (virtualScroll) {
@@ -141,6 +163,25 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
   public abstract readonly virtualScrollItemSize: InputSignalWithTransform<number, unknown>;
 
   protected readonly isOpen: Signal<boolean> = this.overlay.isOpen;
+
+  /**
+   * Whether the list on screen is shown as a bottom sheet. Captured per open — not derived
+   * live — so a viewport resize mid-open cannot restyle a pane the overlay has already placed
+   * the other way.
+   */
+  protected readonly presentsAsSheet: WritableSignal<boolean> = signal(false);
+
+  /** The drag that carries the list shut while it is shown as a sheet. */
+  protected readonly sheetDismissal = new SheetDragDismissal({
+    property: OPTION_SHEET_DRAG_PROPERTY,
+    backdrop: () => this.overlay.backdropElement,
+    close: () => this.close(),
+    renderer: this._renderer,
+    injector: this._injector,
+  });
+
+  /** Pointers that may drag a sheet shut: a finger or a pen, never a mouse. */
+  protected readonly sheetDragPointerTypes: readonly string[] = DRAG_DISMISS_POINTER_TYPES;
 
   protected readonly normalizedOptions: Signal<Option<V>[]> = computed(() =>
     normalizeOptions<T, V>(this.options(), {
@@ -261,6 +302,14 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
     return options;
   }
 
+  /**
+   * Breakpoint at or below which the list opens as a bottom sheet; `null` keeps it beside the
+   * field at every width. A control offering the sheet overrides this.
+   */
+  protected sheetBreakpoint(): breakpoint | null {
+    return null;
+  }
+
   /** Hook invoked after the panel has closed, once the trigger has regained focus. */
   protected onClosed(): void {
     // No-op by default; an editable combobox overrides this to reconcile its text.
@@ -291,10 +340,13 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
     const panelTemplate = this.panelTemplate();
     if (this.notInteractive() || this.isOpen() || !triggerElement || !panelTemplate) return;
 
+    const sheet = this._prefersSheet();
+    this.presentsAsSheet.set(sheet);
+    this.sheetDismissal.reset();
+
     // Anchored to the frame rather than the trigger inside it, so the panel lines up with
-    // the field's outer edges. Measured unrounded: a fluid field's width is fractional.
+    // the field's outer edges.
     const frameElement = this.frameElement();
-    const fieldWidth = frameElement.getBoundingClientRect().width;
 
     this.overlay.open({
       content: panelTemplate,
@@ -303,23 +355,16 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
         { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
         { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
       ],
-      flexibleDimensions: false,
-      push: false,
       panelClass: this.panelClass,
-      // No backdrop: a press elsewhere closes the list and lands where it was aimed, focusing
-      // another field on the first press rather than only dismissing the list, as the WAI-ARIA
-      // combobox pattern and a native autocomplete do. Presses on the field itself stay with
-      // the field, and presses in the list leave focus on the trigger, which drives the list
-      // from the keyboard while its options are only pointed at.
-      hasBackdrop: false,
-      // The field's labels count as the field: a press on one hands its click to the
-      // trigger, and must not first close the list the trigger then reopens.
-      insideElements: [frameElement, ...labelsOf(triggerElement.nativeElement)],
       keepFocusOnPanePress: true,
       // The control handles Escape itself via the trigger's keydown handler.
       closeOnEscape: false,
-      ...(this.panelMatchesFieldWidth ? { width: fieldWidth } : { minWidth: fieldWidth }),
       reuse: true,
+      // A sheet keeps the modal dismissal a sheet implies: the scrim and the blocked scroll the
+      // overlay gives it, closing on a press of the scrim.
+      ...(sheet
+        ? { presentation: 'sheet' as const }
+        : this._besideFieldPlacement(frameElement, triggerElement.nativeElement)),
       onClose: cause => {
         this.activeIndex.set(-1);
         this.restoreFocusAfterPanel(cause);
@@ -327,7 +372,12 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
       },
     });
 
-    this.activeIndex.set(this.getInitialActiveIndex());
+    this._openingIndex = this.getInitialActiveIndex();
+    // A sheet a finger opened marks no option active: the mark is the keyboard's place in the
+    // list, and under a finger it reads as a stray selection. The arrow keys pick it up from the
+    // opening option on their first press.
+    const openedByTouch = sheet && this._inputModalityDetector.mostRecentModality === 'touch';
+    this.activeIndex.set(openedByTouch ? -1 : this._openingIndex);
   }
 
   protected close(): void {
@@ -350,19 +400,14 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (this.isOpen()) {
-        this.moveActive(1);
-      } else {
+      if (!this.isOpen()) {
         this.open();
-      }
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (this.isOpen()) {
-        this.moveActive(-1);
+      } else if (this.activeIndex() < 0) {
+        this.activeIndex.set(this.getInitialActiveIndex());
       } else {
-        this.open();
+        this.moveActive(event.key === 'ArrowDown' ? 1 : -1);
       }
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -435,6 +480,41 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
   }
 
   // Private methods
+  /**
+   * Whether this open shows the list as a sheet: the control offers one and the viewport is at
+   * or below its breakpoint.
+   */
+  private _prefersSheet(): boolean {
+    const sheetBelow = this.sheetBreakpoint();
+    if (!sheetBelow || !this._viewportService) return false;
+
+    return this._viewportService.isBelow(sheetBelow)();
+  }
+
+  /** How the list is placed when it opens beside the field rather than as a sheet. */
+  private _besideFieldPlacement(
+    frameElement: HTMLElement,
+    triggerElement: HTMLElement,
+  ): Partial<ConnectedOverlayConfig> {
+    // Measured unrounded: a fluid field's width is fractional.
+    const fieldWidth = frameElement.getBoundingClientRect().width;
+
+    return {
+      flexibleDimensions: false,
+      push: false,
+      // No backdrop: a press elsewhere closes the list and lands where it was aimed, focusing
+      // another field on the first press rather than only dismissing the list, as the WAI-ARIA
+      // combobox pattern and a native autocomplete do. Presses on the field itself stay with
+      // the field, and presses in the list leave focus on the trigger, which drives the list
+      // from the keyboard while its options are only pointed at.
+      hasBackdrop: false,
+      // The field's labels count as the field: a press on one hands its click to the
+      // trigger, and must not first close the list the trigger then reopens.
+      insideElements: [frameElement, ...labelsOf(triggerElement)],
+      ...(this.panelMatchesFieldWidth ? { width: fieldWidth } : { minWidth: fieldWidth }),
+    };
+  }
+
   private moveActiveToEdge(direction: 1 | -1): void {
     const options = this.visibleOptions();
     let next = direction === 1 ? 0 : options.length - 1;

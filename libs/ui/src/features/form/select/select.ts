@@ -13,6 +13,7 @@ import {
   Signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { breakpoint, PanDirective } from '@thalassic/core';
 import { AbstractSelect, FORM_CONTROL, Option } from '../../../abstract/form';
 import { controlSize } from '../../../types';
 import { Icon } from '../../icon';
@@ -23,7 +24,7 @@ import { SELECT_CONFIG } from './select.token';
 @Component({
   selector: 'tls-select',
   templateUrl: './select.html',
-  imports: [Loader, Icon, NgTemplateOutlet, VirtualScroll],
+  imports: [Loader, Icon, NgTemplateOutlet, PanDirective, VirtualScroll],
   host: {
     class: 'tls-select tls-form-control',
     '[class]': 'hostClasses()',
@@ -63,6 +64,16 @@ export class Select<T, V = unknown> extends AbstractSelect<T, V, V | null> {
     unknown
   >(this._config.virtualScrollItemSize, { transform: numberAttribute });
 
+  /**
+   * Opens the list as a bottom sheet on a small screen — at or below the configured
+   * `sheetBelow` breakpoint, and never where the config names none. For a list too long to
+   * read comfortably in a panel beside the field on a phone; a short list stays beside it.
+   */
+  public readonly sheet: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
+    this._config.sheet,
+    { transform: booleanAttribute },
+  );
+
   protected readonly hasValue: Signal<boolean> = computed(() => {
     const value = this.value();
     return value !== null && value !== undefined && value !== '';
@@ -83,6 +94,11 @@ export class Select<T, V = unknown> extends AbstractSelect<T, V, V | null> {
 
   protected isOptionSelected(option: Option<V>): boolean {
     return option.value === this.value();
+  }
+
+  protected override sheetBreakpoint(): breakpoint | null {
+    if (!this.sheet()) return null;
+    return this._config.sheetBelow;
   }
 
   protected override clear(): void {

@@ -234,45 +234,7 @@
       --tls-menu-border-radius: var(--sheet-radius-squircle);
     }
 
-    @include mixins.motion(essential) {
-      // The enter keyframe holds `transform` for the pane's whole lifetime
-      // (`animation-fill-mode: both`), so it has to stand down for a drag to
-      // own the transform — and the leave keyframe stands down after a
-      // drag-dismissal too: that pane is already at the edge the keyframe
-      // would slide it to, and replaying the slide would snap it open for a
-      // frame first.
-      // `--motion-default`, matching the drawer's slide: the two bottom
-      // surfaces travel the same edge and must feel like one mechanism.
-      &.tls-menu--enter:not(.tls-menu--dragging):not(.tls-menu--settling) {
-        animation: tls-menu-sheet-open var(--motion-default) var(--motion-ease-out) both;
-      }
-
-      &.tls-menu--leave:not(.tls-menu--dragging):not(.tls-menu--settling) {
-        animation: tls-menu-sheet-open var(--motion-default) var(--motion-ease-in) reverse both;
-      }
-
-      // A pane the drag machinery owns plays no keyframes at all. The sheet's
-      // own enter/leave already stand down above, but the anchored panel's
-      // base leave animation matches `--leave` too — and a keyframe always
-      // outweighs the drag's transform, so it would seize the dismissed sheet
-      // back to fully open for its opening frame.
-      &.tls-menu--dragging,
-      &.tls-menu--settling {
-        animation: none;
-      }
-    }
-
-    &.tls-menu--dragging,
-    &.tls-menu--settling {
-      transform: translateY(var(--tls-menu-drag));
-    }
-
-    // Only the settle animates, on the spring the component writes for it. The
-    // drag itself is direct manipulation, not motion, so it tracks the finger
-    // at every motion level.
-    &.tls-menu--settling {
-      @include mixins.settle-transition(transform);
-    }
+    @include mixins.overlay-sheet-motion('tls-menu', --tls-menu-drag, tls-menu-sheet-open);
   }
 
   // The pill that says the sheet can be dragged toward the bottom edge,

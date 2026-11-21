@@ -1,3 +1,4 @@
+import { breakpoint } from '@thalassic/core';
 import { controlSize } from '../../../types';
 
 export interface MultiSelectConfig {
@@ -14,6 +15,19 @@ export interface MultiSelectConfig {
   virtualScroll: boolean;
   /** Fixed height of an option row, in pixels, when the panel is virtualized. */
   virtualScrollItemSize: number;
+  /**
+   * Opens the list as a bottom sheet on a small screen — at or below `sheetBelow` — for a list
+   * too long to read comfortably in a panel beside the field on a phone. Off by default: a short
+   * list reads well beside its field at any width.
+   */
+  sheet: boolean;
+  /**
+   * Breakpoint at or below which a control with `sheet` set opens its list as a bottom sheet;
+   * `null` keeps every list beside its field.
+   */
+  sheetBelow: breakpoint | null;
+  /** Label of the button that closes the list when it is shown as a sheet, overridable for localization. */
+  doneLabel: string;
 }
 
 export const DEFAULT_MULTI_SELECT_CONFIG: MultiSelectConfig = {
@@ -29,4 +43,7 @@ export const DEFAULT_MULTI_SELECT_CONFIG: MultiSelectConfig = {
    * The default option row: body-medium line-height (23px) plus block padding (2 × 8px).
    */
   virtualScrollItemSize: 39,
+  sheet: false,
+  sheetBelow: null,
+  doneLabel: 'Done',
 };

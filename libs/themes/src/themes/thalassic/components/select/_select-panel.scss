@@ -51,6 +51,41 @@
     }
   }
 
+  // Shown inside an option sheet, which is the surface: the list only scrolls,
+  // taller than beside a field since the sheet has the screen to itself, and
+  // its rows meet the sheet's gutter. Its overscroll stays in the list rather
+  // than chaining to the page the sheet covers.
+  &--sheet {
+    --tls-select-panel-max-height: 60dvh;
+    --tls-select-panel-background: transparent;
+    --tls-select-panel-border: none;
+    --tls-select-panel-border-radius: 0;
+    --tls-select-panel-shadow: none;
+
+    flex: 1 1 auto;
+    min-height: 0;
+
+    overscroll-behavior: contain;
+
+    // The sheet travels in and out; the list rides along rather than playing
+    // the anchored panel's own entrance inside it. Scoped like that entrance,
+    // so it outranks it at every motion level that plays one.
+    @include mixins.motion(essential) {
+      &.tls-select__panel--enter,
+      &.tls-select__panel--leave {
+        animation: none;
+      }
+    }
+
+    .tls-select__option {
+      --tls-select-option-padding-inline: var(--sheet-padding);
+    }
+
+    .tls-select__group-label {
+      padding-inline: var(--sheet-padding);
+    }
+  }
+
   // A free-flowing row stands at least as tall as a medium control, so an option
   // is as easy to hit as the field that opened it — on the touch scale too.
   // Windowed rows are excluded: they occupy exactly the configured item size.

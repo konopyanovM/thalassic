@@ -21,6 +21,9 @@ const TRANSPARENT_BACKDROP_CLASS = 'cdk-overlay-transparent-backdrop';
  */
 export type overlayCloseCause = 'outside-pointer' | 'backdrop' | 'escape' | 'requested';
 
+/** How an overlay's pane is placed; see {@link ConnectedOverlayConfig.presentation}. */
+export type overlayPresentation = 'connected' | 'sheet';
+
 export interface ConnectedOverlayConfig {
   /** Template projected into the overlay. */
   content: TemplateRef<unknown>;
@@ -35,7 +38,7 @@ export interface ConnectedOverlayConfig {
    * scroll is blocked, and the backdrop defaults to the shared modal scrim so
    * the sheet reads as the modal surface it is.
    */
-  presentation?: 'connected' | 'sheet';
+  presentation?: overlayPresentation;
   /** Forwarded to the position strategy. Defaults to the CDK default (true). */
   flexibleDimensions?: boolean;
   /** Forwarded to the position strategy. Defaults to the CDK default (true). */
@@ -119,6 +122,12 @@ export class OverlayManager {
 
   private _overlayRef: OverlayRef | null = null;
   private _config: ConnectedOverlayConfig | null = null;
+  /**
+   * How the kept overlay was created to present. Its scroll strategy, backdrop
+   * and dismissal are fixed at creation, so a reused overlay serves only opens
+   * that present the same way.
+   */
+  private _presentation: overlayPresentation = 'connected';
   private readonly _isOpen = signal(false);
 
   /**
@@ -149,9 +158,16 @@ export class OverlayManager {
 
     this._config = config;
 
-    const sheet = config.presentation === 'sheet';
+    const presentation = config.presentation ?? 'connected';
+    const sheet = presentation === 'sheet';
+
+    // A reused overlay kept from an open that presented the other way — the
+    // viewport crossed a sheet breakpoint in between — cannot be re-placed into
+    // this one, so it is replaced.
+    if (this._overlayRef && this._presentation !== presentation) this._dispose();
 
     if (!this._overlayRef) {
+      this._presentation = presentation;
       this._overlayRef = this._overlay.create({
         positionStrategy: this._buildPositionStrategy(config),
         // A sheet blocks the page's scroll for its lifetime — it is a modal

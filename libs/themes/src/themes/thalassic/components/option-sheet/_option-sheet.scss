@@ -1,0 +1,92 @@
+@use '../../mixins' as mixins;
+
+// Distance the sheet has been dragged toward the bottom edge, written by the
+// control while a drag is in flight. Registered as non-inheriting: it changes
+// on every frame of a drag, and inherited it would restyle everything inside
+// the sheet each time. It is written and read on that one element.
+@property --tls-option-sheet-drag {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+// An option list shown as a bottom sheet: full viewport width pinned to the
+// bottom edge, with the grabber above the list and, where choosing leaves the
+// list open, a footer below it that closes it. The sheet is the surface; the
+// list inside it only scrolls. Corners round only at the top — the bottom edge
+// is the viewport's own — and the safe-area inset keeps the last row above a
+// device's home indicator.
+.tls-option-sheet {
+  --tls-option-sheet-background: var(--surface-sheet);
+  --tls-option-sheet-border-radius: var(--sheet-radius);
+  --tls-option-sheet-border-color: var(--color-outline-variant);
+  --tls-option-sheet-shadow: var(--overlay-shadow);
+  --tls-option-sheet-padding: var(--sheet-padding);
+  --tls-option-sheet-grabber-length: var(--grabber-length);
+  --tls-option-sheet-grabber-thickness: var(--grabber-thickness);
+  --tls-option-sheet-grabber-inset: var(--grabber-inset);
+
+  position: relative;
+
+  width: 100%;
+
+  // The head clears the grabber pill; the foot clears the home indicator.
+  padding-block-start: calc(
+    var(--tls-option-sheet-grabber-inset) + var(--tls-option-sheet-grabber-thickness)
+  );
+  padding-block-end: env(safe-area-inset-bottom);
+
+  display: flex;
+  flex-direction: column;
+
+  border-block-start: 1px solid var(--tls-option-sheet-border-color);
+  border-radius: var(--tls-option-sheet-border-radius) var(--tls-option-sheet-border-radius) 0 0;
+
+  background-color: var(--tls-option-sheet-background);
+  box-shadow: var(--tls-option-sheet-shadow);
+
+  @include mixins.squircle {
+    --tls-option-sheet-border-radius: var(--sheet-radius-squircle);
+
+    corner-shape: var(--corner-shape-squircle);
+  }
+
+  @include mixins.overlay-sheet-motion(
+    'tls-option-sheet',
+    --tls-option-sheet-drag,
+    tls-option-sheet-rise
+  );
+
+  // The pill that says the sheet can be dragged toward the bottom edge,
+  // centered along its top edge.
+  &__grabber {
+    position: absolute;
+    inset-block-start: var(--tls-option-sheet-grabber-inset);
+    inset-inline-start: calc(50% - var(--tls-option-sheet-grabber-length) / 2);
+    z-index: 1;
+
+    width: var(--tls-option-sheet-grabber-length);
+    height: var(--tls-option-sheet-grabber-thickness);
+
+    @include mixins.grabber-pill(var(--tls-option-sheet-grabber-thickness));
+  }
+
+  &__footer {
+    padding: var(--spacing-2) var(--tls-option-sheet-padding) var(--spacing-3);
+
+    border-block-start: 1px solid var(--tls-option-sheet-border-color);
+  }
+}
+
+// The sheet's travel: in from the viewport's bottom edge on enter, back out
+// the same way on leave and no fade either way — the edge travelling is the
+// whole cue, and a vertical slide needs no direction-flip for RTL.
+@keyframes tls-option-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}

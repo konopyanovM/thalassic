@@ -1,7 +1,10 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, signal, viewChild, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ViewportService } from '@thalassic/core';
 import { Select } from './select';
+import { DEFAULT_SELECT_CONFIG } from './select.config';
+import { SELECT_CONFIG } from './select.token';
 
 interface Option {
   label: string;
@@ -29,6 +32,7 @@ if (!Element.prototype.scrollTo) {
       [disabled]="disabled()"
       [readonly]="readonly()"
       [virtualScroll]="virtualScroll()"
+      [sheet]="sheet()"
       optionLabel="label"
       optionValue="value"
       optionDisabled="disabled"
@@ -46,6 +50,7 @@ class HostComponent {
   public readonly disabled = signal(false);
   public readonly readonly = signal(false);
   public readonly virtualScroll = signal(false);
+  public readonly sheet = signal(false);
   public readonly select = viewChild.required(Select);
 }
 
@@ -466,6 +471,157 @@ describe('Select', () => {
 
       expect(selectedValue()).toBe(1);
       expect(queryPanel()).toBeNull();
+    });
+  });
+
+  describe('sheet presentation', () => {
+    /** Whether the viewport stands at or below the configured breakpoint, flipped by a test. */
+    let belowBreakpoint: WritableSignal<boolean>;
+
+    const querySheet = () =>
+      overlayContainerElement.querySelector<HTMLElement>('.tls-option-sheet');
+    const queryBackdrop = () =>
+      overlayContainerElement.querySelector<HTMLElement>('.cdk-overlay-backdrop');
+
+    beforeEach(async () => {
+      overlayContainer.ngOnDestroy();
+      TestBed.resetTestingModule();
+      belowBreakpoint = signal(true);
+      await TestBed.configureTestingModule({
+        imports: [HostComponent],
+        providers: [
+          { provide: SELECT_CONFIG, useValue: { ...DEFAULT_SELECT_CONFIG, sheetBelow: 'sm' } },
+          { provide: ViewportService, useValue: { isBelow: () => belowBreakpoint } },
+        ],
+      }).compileComponents();
+
+      overlayContainer = TestBed.inject(OverlayContainer);
+      overlayContainerElement = overlayContainer.getContainerElement();
+
+      fixture = TestBed.createComponent(HostComponent);
+      host = fixture.componentInstance;
+      host.sheet.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      trigger = fixture.nativeElement.querySelector('.tls-select__trigger');
+    });
+
+    it('opens the list as a sheet over the modal scrim at or below the breakpoint', () => {
+      trigger.click();
+      fixture.detectChanges();
+
+      expect(querySheet()).not.toBeNull();
+      expect(overlayContainerElement.querySelector('.tls-option-sheet__grabber')).not.toBeNull();
+      expect(queryPanel()?.classList.contains('tls-select__panel--sheet')).toBe(true);
+      expect(queryBackdrop()?.classList.contains('tls-dialog-backdrop')).toBe(true);
+    });
+
+    it('keeps the list beside the field above the breakpoint', () => {
+      belowBreakpoint.set(false);
+
+      trigger.click();
+      fixture.detectChanges();
+
+      expect(queryPanel()).not.toBeNull();
+      expect(querySheet()).toBeNull();
+      expect(queryBackdrop()).toBeNull();
+    });
+
+    it('keeps the list beside the field on a small screen unless the control asks for a sheet', () => {
+      host.sheet.set(false);
+      fixture.detectChanges();
+
+      trigger.click();
+      fixture.detectChanges();
+
+      expect(queryPanel()).not.toBeNull();
+      expect(querySheet()).toBeNull();
+    });
+
+    it('commits a tapped option and closes the sheet', () => {
+      trigger.click();
+      fixture.detectChanges();
+
+      queryOptions()[2].click();
+      fixture.detectChanges();
+
+      expect(selectedValue()).toBe(3);
+      expect(querySheet()).toBeNull();
+    });
+
+    it('closes on a press of the scrim, leaving the value and handing focus back', () => {
+      host.value.set(1);
+      fixture.detectChanges();
+      trigger.click();
+      fixture.detectChanges();
+
+      queryBackdrop()?.click();
+      fixture.detectChanges();
+
+      expect(querySheet()).toBeNull();
+      expect(selectedValue()).toBe(1);
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('marks no option active in a sheet a finger opened, yet opens on the current choice', async () => {
+      host.value.set(3);
+      fixture.detectChanges();
+      // jsdom does not implement scrollIntoView; the record says which option was brought into view.
+      const scrolled: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element): void {
+        scrolled.push(this.textContent?.trim() ?? '');
+      };
+
+      trigger.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(queryActiveOption()).toBeNull();
+      expect(trigger.getAttribute('aria-activedescendant')).toBeNull();
+      expect(scrolled).toContain('Three');
+
+      // The keys pick the list up from the current choice.
+      keydown('ArrowDown');
+      expect(queryActiveOption()?.textContent?.trim()).toBe('Three');
+    });
+
+    it('marks the current choice active in a sheet the keyboard opened', () => {
+      host.value.set(3);
+      fixture.detectChanges();
+
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(querySheet()).not.toBeNull();
+      expect(queryActiveOption()?.textContent?.trim()).toBe('Three');
+    });
+
+    it('presents the way the viewport calls for on each open, across a breakpoint change', () => {
+      trigger.click();
+      fixture.detectChanges();
+      queryBackdrop()?.click();
+      fixture.detectChanges();
+
+      belowBreakpoint.set(false);
+      trigger.click();
+      fixture.detectChanges();
+
+      expect(querySheet()).toBeNull();
+      expect(queryPanel()).not.toBeNull();
+      expect(queryBackdrop()).toBeNull();
+      // Beside the field, a press elsewhere closes the list as before.
+      document.body.click();
+      fixture.detectChanges();
+      expect(queryPanel()).toBeNull();
+
+      belowBreakpoint.set(true);
+      trigger.click();
+      fixture.detectChanges();
+
+      expect(querySheet()).not.toBeNull();
+      expect(queryBackdrop()?.classList.contains('tls-dialog-backdrop')).toBe(true);
     });
   });
 

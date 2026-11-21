@@ -1,7 +1,10 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ViewportService } from '@thalassic/core';
 import { MultiSelect } from './multi-select';
+import { DEFAULT_MULTI_SELECT_CONFIG } from './multi-select.config';
+import { MULTI_SELECT_CONFIG } from './multi-select.token';
 
 interface Option {
   label: string;
@@ -30,6 +33,7 @@ if (!Element.prototype.scrollTo) {
       [disabled]="disabled()"
       [maxLabels]="maxLabels()"
       [virtualScroll]="virtualScroll()"
+      [sheet]="sheet()"
       optionLabel="label"
       optionValue="value"
       optionDisabled="disabled"
@@ -48,6 +52,7 @@ class HostComponent {
   public readonly disabled = signal(false);
   public readonly maxLabels = signal(2);
   public readonly virtualScroll = signal(false);
+  public readonly sheet = signal(false);
   public readonly optionGroup = signal<keyof Option | undefined>(undefined);
   public readonly multiSelect = viewChild.required(MultiSelect);
 }
@@ -469,6 +474,77 @@ describe('MultiSelect', () => {
       const selectedButton = queryOptions()[0];
       expect(selectedButton.getAttribute('aria-selected')).toBe('true');
       expect(selectedButton.querySelector('.tls-multi-select__option-check')).not.toBeNull();
+    });
+  });
+
+  describe('sheet presentation', () => {
+    const querySheet = () =>
+      overlayContainerElement.querySelector<HTMLElement>('.tls-option-sheet');
+    const queryDone = () =>
+      overlayContainerElement.querySelector<HTMLButtonElement>('.tls-option-sheet__footer button');
+
+    beforeEach(async () => {
+      overlayContainer.ngOnDestroy();
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [HostComponent],
+        providers: [
+          {
+            provide: MULTI_SELECT_CONFIG,
+            useValue: { ...DEFAULT_MULTI_SELECT_CONFIG, sheetBelow: 'sm', doneLabel: 'Fertig' },
+          },
+          { provide: ViewportService, useValue: { isBelow: () => signal(true) } },
+        ],
+      }).compileComponents();
+
+      overlayContainer = TestBed.inject(OverlayContainer);
+      overlayContainerElement = overlayContainer.getContainerElement();
+
+      fixture = TestBed.createComponent(HostComponent);
+      host = fixture.componentInstance;
+      host.sheet.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      trigger = fixture.nativeElement.querySelector('.tls-multi-select__trigger');
+    });
+
+    it('opens the list as a sheet with a Done button under it', () => {
+      trigger.click();
+      fixture.detectChanges();
+
+      expect(querySheet()).not.toBeNull();
+      expect(queryPanel()?.classList.contains('tls-multi-select__panel--sheet')).toBe(true);
+      expect(queryDone()?.textContent?.trim()).toBe('Fertig');
+    });
+
+    it('keeps the sheet open across picks and closes it on Done, handing focus back', () => {
+      trigger.click();
+      fixture.detectChanges();
+
+      queryOptions()[0].click();
+      fixture.detectChanges();
+      queryOptions()[2].click();
+      fixture.detectChanges();
+      expect(querySheet()).not.toBeNull();
+
+      queryDone()?.click();
+      fixture.detectChanges();
+
+      expect(selectedValue()).toEqual([1, 3]);
+      expect(querySheet()).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('offers no Done button beside the field, where a press elsewhere closes the list', () => {
+      host.sheet.set(false);
+      fixture.detectChanges();
+
+      trigger.click();
+      fixture.detectChanges();
+
+      expect(queryPanel()).not.toBeNull();
+      expect(queryDone()).toBeNull();
     });
   });
 

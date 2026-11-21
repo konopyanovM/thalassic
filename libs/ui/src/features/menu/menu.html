@@ -3,8 +3,8 @@
     #sheetPane
     class="tls-menu"
     [class.tls-menu--sheet]="sheet()"
-    [class.tls-menu--dragging]="sheetMotion.state() === 'dragging'"
-    [class.tls-menu--settling]="sheetMotion.state() === 'settling'"
+    [class.tls-menu--dragging]="sheetDismissal.motion.state() === 'dragging'"
+    [class.tls-menu--settling]="sheetDismissal.motion.state() === 'settling'"
     animate.enter="tls-menu--enter"
     animate.leave="tls-menu--leave"
     [id]="id"
@@ -17,10 +17,10 @@
     (keydown.shift.tab)="onTabOut()"
     [attr.aria-label]="ariaLabel() ?? null"
     [tlsPan]="sheet()"
-    (panStart)="onSheetPanStart(sheetPane, $event)"
-    (panMove)="onSheetPanMove($event)"
-    (panEnd)="onSheetPanEnd($event)"
-    (panCancel)="onSheetPanCancel()"
+    (panStart)="sheetDismissal.onPanStart(sheetPane, $event)"
+    (panMove)="sheetDismissal.onPanMove($event)"
+    (panEnd)="sheetDismissal.onPanEnd($event)"
+    (panCancel)="sheetDismissal.onPanCancel()"
   >
     @if (sheet()) {
     <div class="tls-menu__grabber" aria-hidden="true"></div>

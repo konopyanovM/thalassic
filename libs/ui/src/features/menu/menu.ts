@@ -28,12 +28,11 @@ import {
   DRAG_DISMISS_POINTER_TYPES,
   PAN_CONFIG,
   PanDirective,
-  PanEvent,
   Point,
   ViewportService,
 } from '@thalassic/core';
 import { createOverlayManager, overlayCloseCause } from '../../abstract/overlay';
-import { decideCommit, drawnTranslation, SheetMotion } from '../../abstract/sheet-motion';
+import { SheetDragDismissal } from '../../abstract/sheet-motion';
 import { overlayPosition } from '../../types';
 import { buildOverlayPositions } from '../../utils';
 import { Icon } from '../icon';
@@ -189,22 +188,15 @@ export class Menu {
 
   /**
    * The sheet's dismissal drag: the finger's hold on the pane, its travel out
-   * past the bottom edge and the settle after release. The scrim thins as the
-   * sheet leaves.
+   * past the bottom edge and the settle after release.
    */
-  protected readonly sheetMotion = new SheetMotion({
+  protected readonly sheetDismissal = new SheetDragDismissal({
     property: '--tls-menu-drag',
-    backdropOpacity: progress => 1 - progress,
+    backdrop: () => this._overlay.backdropElement,
+    close: () => this._overlay.close(),
     renderer: this._renderer,
     injector: this._injector,
   });
-
-  private _sheetClosing = false;
-  /**
-   * How far below its rest the pane was drawn when the drag began: 0 from
-   * rest, the settle's position when caught mid-flight.
-   */
-  private _sheetDragLead = 0;
 
   constructor() {
     if (isDevMode()) {
@@ -325,56 +317,6 @@ export class Menu {
     return this.itemTemplate();
   }
 
-  protected onSheetPanStart(pane: HTMLElement, event: PanEvent): void {
-    if (this._sheetClosing) return;
-
-    // Caught mid-settle, the pane is picked up where it is drawn: the drag
-    // stops the settle's transition, which would otherwise leave it at the
-    // settle's end.
-    this._sheetDragLead = this.sheetMotion.state() === 'settling' ? drawnTranslation(pane).y : 0;
-    // The pane is sized by its content, so only the rendered box is authoritative.
-    this.sheetMotion.begin({
-      panel: pane,
-      backdrop: this._overlay.backdropElement,
-      extent: pane.getBoundingClientRect().height,
-    });
-    this.sheetMotion.follow(Math.max(0, this._sheetTravel(event)));
-  }
-
-  /**
-   * Fired outside the Angular zone (see `PanDirective.panMove`), so it writes
-   * to the DOM directly and never touches a signal. The sheet does not
-   * overshoot open, so upward travel is clamped away.
-   */
-  protected onSheetPanMove(event: PanEvent): void {
-    if (this._sheetClosing) return;
-    this.sheetMotion.follow(Math.max(0, this._sheetTravel(event)));
-  }
-
-  protected onSheetPanEnd(event: PanEvent): void {
-    if (this._sheetClosing) return;
-
-    const extent = this.sheetMotion.extent;
-    const travel = Math.max(0, this._sheetTravel(event));
-    const progress = extent > 0 ? travel / extent : 0;
-
-    if (decideCommit(event.velocityY, progress)) {
-      // A finger that carried the pane past the edge has already hidden it: it
-      // leaves from there rather than travelling back to the edge unseen.
-      this._sheetDragClose(Math.max(extent, travel), event.velocityY);
-      return;
-    }
-
-    // The drag runs down the offset's own axis, so the finger's velocity is
-    // already signed along it.
-    this.sheetMotion.settle(0, () => this.sheetMotion.rest(), event.velocityY);
-  }
-
-  protected onSheetPanCancel(): void {
-    if (this._sheetClosing) return;
-    this.sheetMotion.settle(0, () => this.sheetMotion.rest());
-  }
-
   // Private methods
   /** Whether the viewport sits at or below the configured sheet breakpoint. */
   private _prefersSheet(): boolean {
@@ -384,11 +326,6 @@ export class Menu {
     return this._viewportService.isBelow(sheetBelow)();
   }
 
-  /**
-   * Resets the per-open presentation state; the pane itself is stamped fresh
-   * from the template on every open, so only the component-held state carries
-   * over.
-   */
   /**
    * Moves focus into the menu once its panel is drawn, as the menu-button pattern has it: to the
    * checked item of a choice, so the current answer is where the person starts, otherwise to the
@@ -428,32 +365,15 @@ export class Menu {
     target.focus();
   }
 
+  /**
+   * Resets the per-open presentation state; the pane itself is stamped fresh
+   * from the template on every open, so only the component-held state carries
+   * over.
+   */
   private _prepareOpen(sheet: boolean): void {
     const focused = this._document.activeElement;
     this._returnFocusTo = focused instanceof HTMLElement ? focused : null;
     this.sheet.set(sheet);
-    this.sheetMotion.rest();
-    this._sheetClosing = false;
-  }
-
-  /**
-   * Travel toward the bottom edge in px: where the drag picked the pane up,
-   * plus the finger's travel since.
-   */
-  private _sheetTravel(event: PanEvent): number {
-    return this._sheetDragLead + event.deltaY;
-  }
-
-  /**
-   * Continues the drag out to `target` px — past the bottom edge, or further
-   * where the finger already went — at the finger's `velocity`, and closes on
-   * arrival. A dismissal that began as a drag must not route through the
-   * leave keyframe: that starts from the fully open position, so the pane
-   * would snap back for a frame before leaving — the stylesheet stands the
-   * keyframe down while the drag state classes are on.
-   */
-  private _sheetDragClose(target: number, velocity: number): void {
-    this._sheetClosing = true;
-    this.sheetMotion.settle(target, () => this._overlay.close(), velocity);
+    this.sheetDismissal.reset();
   }
 }

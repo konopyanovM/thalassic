@@ -1,6 +1,9 @@
-import type { Meta, StoryObj } from '@storybook/angular';
+import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
+import { provideViewport } from '@thalassic/core';
 import { STORY_FORM_CONTROL_ARGS, STORY_SIZE_OPTIONS } from '../../../../.storybook/constants';
 import { Select as SelectComponent } from './select';
+import { DEFAULT_SELECT_CONFIG } from './select.config';
+import { SELECT_CONFIG } from './select.token';
 
 const meta: Meta<SelectComponent<{ label: string; value: string; disabled?: boolean }>> = {
   component: SelectComponent,
@@ -97,4 +100,26 @@ export const CustomOptionTemplate: Story = {
       </tls-select>
     `,
   }),
+};
+
+/**
+ * A long list opened as a bottom sheet: narrow the viewport to the `sm` breakpoint or below, and
+ * the list rises from the bottom edge, scrolls inside the sheet and drags shut from its top.
+ */
+export const Sheet: Story = {
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideViewport(),
+        { provide: SELECT_CONFIG, useValue: { ...DEFAULT_SELECT_CONFIG, sheetBelow: 'sm' } },
+      ],
+    }),
+  ],
+  args: {
+    sheet: true,
+    options: Array.from({ length: 30 }, (_, index) => ({
+      label: `Option ${index + 1}`,
+      value: `option${index + 1}`,
+    })),
+  },
 };

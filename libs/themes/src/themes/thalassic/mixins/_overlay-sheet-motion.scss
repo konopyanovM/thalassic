@@ -1,0 +1,51 @@
+@use '@thalassic/core/styles' as core;
+@use 'settle-transition' as *;
+
+// Moves an overlay pane shown as a bottom sheet: in from the viewport's bottom
+// edge on enter and back out on leave, carried by a finger while
+// `.#{$block}--dragging` is on and settled where a release sent it while
+// `.#{$block}--settling` is on. `$drag-property` is the registered length the
+// component writes the drag's travel to; `$keyframes` names a rise from below
+// the edge to rest, played forward on enter and reversed on leave. Include it
+// in the rule for the sheet pane.
+@mixin overlay-sheet-motion($block, $drag-property, $keyframes) {
+  @include core.motion(essential) {
+    // The enter keyframe holds `transform` for the pane's whole lifetime
+    // (`animation-fill-mode: both`), so it has to stand down for a drag to
+    // own the transform — and the leave keyframe stands down after a
+    // drag-dismissal too: that pane is already at the edge the keyframe
+    // would slide it to, and replaying the slide would snap it open for a
+    // frame first.
+    // `--motion-default`, matching the drawer's slide: the bottom surfaces
+    // travel the same edge and must feel like one mechanism.
+    &.#{$block}--enter:not(.#{$block}--dragging):not(.#{$block}--settling) {
+      animation: $keyframes var(--motion-default) var(--motion-ease-out) both;
+    }
+
+    &.#{$block}--leave:not(.#{$block}--dragging):not(.#{$block}--settling) {
+      animation: $keyframes var(--motion-default) var(--motion-ease-in) reverse both;
+    }
+
+    // A pane the drag machinery owns plays no keyframes at all. The sheet's
+    // own enter/leave already stand down above, but any other leave animation
+    // the pane matches would too — and a keyframe always outweighs the drag's
+    // transform, so it would seize the dismissed sheet back to fully open for
+    // its opening frame.
+    &.#{$block}--dragging,
+    &.#{$block}--settling {
+      animation: none;
+    }
+  }
+
+  &.#{$block}--dragging,
+  &.#{$block}--settling {
+    transform: translateY(var(#{$drag-property}));
+  }
+
+  // Only the settle animates, on the spring the component writes for it. The
+  // drag itself is direct manipulation, not motion, so it tracks the finger
+  // at every motion level.
+  &.#{$block}--settling {
+    @include settle-transition(transform);
+  }
+}

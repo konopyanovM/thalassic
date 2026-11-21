@@ -85,65 +85,97 @@
     </li>
   </ng-template>
 
-  @if (virtualScroll()) {
-    <div
-      class="tls-multi-select__panel tls-multi-select__panel--virtual"
-      animate.enter="tls-multi-select__panel--enter"
-      animate.leave="tls-multi-select__panel--leave"
-    >
-      <tls-virtual-scroll
-        [items]="visibleOptions()"
-        [itemSize]="virtualScrollItemSize()"
-        trackBy="value"
-        viewportRole="listbox"
-        [viewportId]="listboxId"
-        [ariaMultiselectable]="true"
-        [focusable]="false"
-        [style.--tls-virtual-scroll-height]="virtualPanelHeight()"
+  <ng-template #list>
+    @if (virtualScroll()) {
+      <div
+        class="tls-multi-select__panel tls-multi-select__panel--virtual"
+        [class.tls-multi-select__panel--sheet]="presentsAsSheet()"
+        animate.enter="tls-multi-select__panel--enter"
+        animate.leave="tls-multi-select__panel--leave"
       >
-        <ng-template #item let-option let-index="index" let-count="count">
-          <div
-            class="tls-multi-select__option"
-            role="presentation"
-            [class.tls-multi-select__option--selected]="isSelected(option)"
-            [class.tls-multi-select__option--active]="index === activeIndex()"
-            [class.tls-multi-select__option--disabled]="option.disabled"
-          >
-            <ng-container
-              [ngTemplateOutlet]="optionButton"
-              [ngTemplateOutletContext]="{ $implicit: option, index: index, setsize: count }"
-            />
-          </div>
-        </ng-template>
-      </tls-virtual-scroll>
+        <tls-virtual-scroll
+          [items]="visibleOptions()"
+          [itemSize]="virtualScrollItemSize()"
+          trackBy="value"
+          viewportRole="listbox"
+          [viewportId]="listboxId"
+          [ariaMultiselectable]="true"
+          [focusable]="false"
+          [style.--tls-virtual-scroll-height]="virtualPanelHeight()"
+        >
+          <ng-template #item let-option let-index="index" let-count="count">
+            <div
+              class="tls-multi-select__option"
+              role="presentation"
+              [class.tls-multi-select__option--selected]="isSelected(option)"
+              [class.tls-multi-select__option--active]="index === activeIndex()"
+              [class.tls-multi-select__option--disabled]="option.disabled"
+            >
+              <ng-container
+                [ngTemplateOutlet]="optionButton"
+                [ngTemplateOutletContext]="{ $implicit: option, index: index, setsize: count }"
+              />
+            </div>
+          </ng-template>
+        </tls-virtual-scroll>
+      </div>
+    } @else {
+      <ul
+        class="tls-multi-select__panel"
+        [class.tls-multi-select__panel--sheet]="presentsAsSheet()"
+        animate.enter="tls-multi-select__panel--enter"
+        animate.leave="tls-multi-select__panel--leave"
+        role="listbox"
+        aria-multiselectable="true"
+        [id]="listboxId"
+      >
+        @for (group of optionGroups(); track group.label; let groupIndex = $index) {
+          @if (group.label === null) {
+            @for (entry of group.options; track entry.option.value) {
+              <ng-container [ngTemplateOutlet]="optionItem" [ngTemplateOutletContext]="{ $implicit: entry }" />
+            }
+          } @else {
+            <li class="tls-multi-select__group" role="presentation">
+              <ul class="tls-multi-select__group-options" role="group" [attr.aria-labelledby]="groupLabelId(groupIndex)">
+                <li class="tls-multi-select__group-label" role="presentation" [id]="groupLabelId(groupIndex)">
+                  {{ group.label }}
+                </li>
+                @for (entry of group.options; track entry.option.value) {
+                  <ng-container [ngTemplateOutlet]="optionItem" [ngTemplateOutletContext]="{ $implicit: entry }" />
+                }
+              </ul>
+            </li>
+          }
+        }
+      </ul>
+    }
+  </ng-template>
+
+  @if (presentsAsSheet()) {
+    <div
+      #sheetPane
+      class="tls-option-sheet"
+      [class.tls-option-sheet--dragging]="sheetDismissal.motion.state() === 'dragging'"
+      [class.tls-option-sheet--settling]="sheetDismissal.motion.state() === 'settling'"
+      animate.enter="tls-option-sheet--enter"
+      animate.leave="tls-option-sheet--leave"
+      tlsPan
+      axis="y"
+      [pointerTypes]="sheetDragPointerTypes"
+      [manageTouchAction]="false"
+      (panStart)="sheetDismissal.onPanStart(sheetPane, $event)"
+      (panMove)="sheetDismissal.onPanMove($event)"
+      (panEnd)="sheetDismissal.onPanEnd($event)"
+      (panCancel)="sheetDismissal.onPanCancel()"
+    >
+      <div class="tls-option-sheet__grabber" aria-hidden="true"></div>
+      <ng-container [ngTemplateOutlet]="list" />
+      <!-- Choosing an option leaves the list open for the next, so the sheet carries its own way out. -->
+      <div class="tls-option-sheet__footer">
+        <button tlsButton type="button" fluid (click)="close()">{{ doneLabel() }}</button>
+      </div>
     </div>
   } @else {
-    <ul
-      class="tls-multi-select__panel"
-      animate.enter="tls-multi-select__panel--enter"
-      animate.leave="tls-multi-select__panel--leave"
-      role="listbox"
-      aria-multiselectable="true"
-      [id]="listboxId"
-    >
-      @for (group of optionGroups(); track group.label; let groupIndex = $index) {
-        @if (group.label === null) {
-          @for (entry of group.options; track entry.option.value) {
-            <ng-container [ngTemplateOutlet]="optionItem" [ngTemplateOutletContext]="{ $implicit: entry }" />
-          }
-        } @else {
-          <li class="tls-multi-select__group" role="presentation">
-            <ul class="tls-multi-select__group-options" role="group" [attr.aria-labelledby]="groupLabelId(groupIndex)">
-              <li class="tls-multi-select__group-label" role="presentation" [id]="groupLabelId(groupIndex)">
-                {{ group.label }}
-              </li>
-              @for (entry of group.options; track entry.option.value) {
-                <ng-container [ngTemplateOutlet]="optionItem" [ngTemplateOutletContext]="{ $implicit: entry }" />
-              }
-            </ul>
-          </li>
-        }
-      }
-    </ul>
+    <ng-container [ngTemplateOutlet]="list" />
   }
 </ng-template>
