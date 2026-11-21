@@ -19,3 +19,19 @@ $compact-width: 640px;
     }
   }
 }
+
+// Emits its content wherever the dense layout does not apply: a calendar that is neither forced
+// nor allowed into it, a view used on its own outside any calendar, and an automatic one whose
+// width has not crossed the threshold. The exact complement of `compact`, so a rule split between
+// the two layouts covers every calendar once.
+@mixin expanded {
+  &:not(.tls-calendar--compact *, .tls-calendar--compact-auto *) {
+    @content;
+  }
+
+  @container tls-calendar not (max-width: #{$compact-width}) {
+    .tls-calendar--compact-auto & {
+      @content;
+    }
+  }
+}

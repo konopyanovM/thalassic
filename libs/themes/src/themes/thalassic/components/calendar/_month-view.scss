@@ -140,9 +140,21 @@
       gap: var(--spacing-1);
     }
 
+    // A day drawn as a cell tints its cell under the pointer. In the dense layout a day
+    // drawn as its number's circle tints the circle instead (see below).
     @include mixins.hover-capable {
-      &:not(.tls-calendar-month-view__day--disabled):hover {
-        background-color: var(--color-surface-container-low);
+      @include compact.expanded {
+        &:not(.tls-calendar-month-view__day--disabled):hover {
+          background-color: var(--color-surface-container-low);
+        }
+      }
+
+      @include compact.compact {
+        &:not(:has(> .tls-calendar-month-view__day-number)):not(
+            .tls-calendar-month-view__day--disabled
+          ):hover {
+          background-color: var(--color-surface-container-low);
+        }
       }
     }
 
@@ -151,6 +163,53 @@
     }
 
     @include mixins.ripple;
+
+    // In the dense layout a day is drawn as its number's circle — the mark today
+    // and the selected day fill — so the ink is cut to that circle rather than to
+    // the cell around it, as a date picker's day ripples. The layer is placed
+    // exactly over the circle: the number and the row of marks under it are
+    // centred in the cell as one block, so the circle's top lies half that block
+    // above the cell's middle. The ripple directive measures the layer it draws
+    // in, so the ink still spreads from under the finger and still fills the
+    // circle. It lies over the number, as a state layer does, in the number's own
+    // ink, so a filled circle shows its press too. Only the default contents
+    // carry the number the layer is placed from.
+    @include compact.compact {
+      &:has(> .tls-calendar-month-view__day-number) {
+        // The pointer's tint lies on the circle too, as the controls' wash: the number's own
+        // ink at 8%, over its fill where it has one, so a filled circle answers the pointer
+        // in its own colour.
+        @include mixins.hover-capable {
+          &:not(.tls-calendar-month-view__day--disabled):hover .tls-calendar-month-view__day-number {
+            background-image: linear-gradient(
+              color-mix(in srgb, currentColor 8%, transparent),
+              color-mix(in srgb, currentColor 8%, transparent)
+            );
+          }
+        }
+
+        @include mixins.motion(full) {
+          &::before {
+            $diameter: var(--tls-calendar-day-number-size, var(--spacing-6));
+
+            inset: auto;
+            inset-block-start: calc(
+              50% - (#{$diameter} + var(--spacing-1) + var(--tls-calendar-marker-size)) / 2
+            );
+            inset-inline-start: calc(50% - #{$diameter} / 2);
+            z-index: 1;
+
+            width: $diameter;
+            height: $diameter;
+
+            border-radius: 50%;
+            corner-shape: round;
+
+            color: var(--tls-calendar-day-ink, currentColor);
+          }
+        }
+      }
+    }
 
     // Seven day cells precede the bar overlay in a week, so this is the last column — its line
     // would otherwise land on top of the grid's own border.
@@ -192,12 +251,16 @@
       cursor: default;
     }
 
+    // `--tls-calendar-day-ink` is the ink of a filled circle, read by its number
+    // and by the touch ink laid over it.
     &--today,
     &--selected {
+      --tls-calendar-day-ink: var(--color-on-primary);
+
       .tls-calendar-month-view__day-number {
         background-color: var(--color-primary);
 
-        color: var(--color-on-primary);
+        color: var(--tls-calendar-day-ink);
       }
     }
   }
@@ -206,10 +269,12 @@
   // secondary tonal wash — the graphite wash a tonal button wears — so the two never read
   // alike. A fill rather than a ring keeps today apart from the ring-shaped day markers too.
   &__grid--selectable &__day--today:not(&__day--selected) {
+    --tls-calendar-day-ink: #{mixins.wash-ink(var(--color-secondary))};
+
     .tls-calendar-month-view__day-number {
       background-color: mixins.wash-fill(var(--color-secondary));
 
-      color: mixins.wash-ink(var(--color-secondary));
+      color: var(--tls-calendar-day-ink);
     }
   }
 
