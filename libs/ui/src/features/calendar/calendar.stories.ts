@@ -35,7 +35,6 @@ const meta: Meta<Calendar> = {
   title: 'Calendar',
   args: {
     view: 'month',
-    weekStartsOn: 0,
     hourStart: 0,
     hourEnd: 24,
     showAllDayRow: true,

@@ -33,7 +33,12 @@ import {
   startOfWeek,
 } from 'date-fns';
 import { SwipeDirective, SwipeEvent } from '@thalassic/core';
-import { localeFormatOptions, LOCALE_CONFIG } from '../../abstract/locale';
+import {
+  injectWeekDays,
+  injectWeekStartsOn,
+  localeFormatOptions,
+  LOCALE_CONFIG,
+} from '../../abstract/locale';
 import { Button } from '../button';
 import { ToggleGroup } from '../form/toggle-group';
 import { Icon } from '../icon';
@@ -90,8 +95,18 @@ export class Calendar {
 
   // Inputs
   public readonly events: InputSignal<CalendarEvent[]> = input<CalendarEvent[]>([]);
-  public readonly weekStartsOn: InputSignal<Day> = input<Day>(this._config.weekStartsOn);
-  public readonly weekDays: InputSignal<string[]> = input<string[]>(this._config.weekDays);
+  /**
+   * First day of the week (`date-fns` convention: 0 = Sunday) for this instance alone. Unset, it
+   * follows the component config's `weekStartsOn`, then the app-wide `WEEK_STARTS_ON`.
+   */
+  public readonly weekStartsOn: InputSignal<Day | undefined> = input<Day | undefined>(undefined);
+  /**
+   * Weekday names, Sunday first, for this instance alone. Unset, they follow the component
+   * config's `weekDays`, then the configured `date-fns` locale.
+   */
+  public readonly weekDays: InputSignal<string[] | undefined> = input<string[] | undefined>(
+    undefined,
+  );
   public readonly hourStart: InputSignal<number> = input<number>(this._config.hourStart);
   public readonly hourEnd: InputSignal<number> = input<number>(this._config.hourEnd);
   public readonly showAllDayRow: InputSignal<boolean> = input<boolean>(this._config.showAllDayRow);
@@ -199,6 +214,17 @@ export class Calendar {
   private readonly _today = createDaySignal(createNowSignal(NOW_REFRESH_INTERVAL_MS));
 
   // Computed
+  /** The first day of the week this instance lays its days out from. */
+  protected readonly resolvedWeekStartsOn: Signal<Day> = injectWeekStartsOn(
+    this.weekStartsOn,
+    this._config.weekStartsOn,
+  );
+  /** The weekday names this instance heads its days with, Sunday first. */
+  protected readonly resolvedWeekDays: Signal<string[]> = injectWeekDays(
+    this.weekDays,
+    this._config.weekDays,
+    'short',
+  );
   protected readonly hostClasses: Signal<string[]> = computed(() => {
     const classes = ['tls-calendar', `tls-calendar--${this.view()}`];
     // Pinned off contributes no class at all, so neither dense rule can match.
@@ -233,7 +259,7 @@ export class Calendar {
     let periodStart: Date;
     switch (this.view()) {
       case 'week':
-        periodStart = startOfWeek(activeDate, { weekStartsOn: this.weekStartsOn() });
+        periodStart = startOfWeek(activeDate, { weekStartsOn: this.resolvedWeekStartsOn() });
         break;
       case 'day':
         periodStart = startOfDay(activeDate);
@@ -251,7 +277,7 @@ export class Calendar {
     const today = this._today();
     switch (this.view()) {
       case 'week':
-        return isSameWeek(activeDate, today, { weekStartsOn: this.weekStartsOn() });
+        return isSameWeek(activeDate, today, { weekStartsOn: this.resolvedWeekStartsOn() });
       case 'day':
         return isSameDay(activeDate, today);
       default:
@@ -284,7 +310,7 @@ export class Calendar {
 
   protected readonly visibleRange: Signal<CalendarRange> = computed(() => {
     const activeDate = this.activeDate();
-    const weekStartsOn = this.weekStartsOn();
+    const weekStartsOn = this.resolvedWeekStartsOn();
 
     switch (this.view()) {
       case 'week': {
@@ -372,7 +398,7 @@ export class Calendar {
   }
 
   private _weekBounds(activeDate: Date): { start: Date; end: Date } {
-    const weekStartsOn = this.weekStartsOn();
+    const weekStartsOn = this.resolvedWeekStartsOn();
     return {
       start: startOfWeek(activeDate, { weekStartsOn }),
       end: endOfWeek(activeDate, { weekStartsOn }),

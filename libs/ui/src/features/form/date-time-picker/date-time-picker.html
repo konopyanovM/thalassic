@@ -4,8 +4,8 @@
       <tls-date-picker-calendar
         [viewDate]="viewDate()"
         [selectedDate]="value()"
-        [weekStartsOn]="weekStartsOn()"
-        [weekDays]="weekDays()"
+        [weekStartsOn]="resolvedWeekStartsOn()"
+        [weekDays]="resolvedWeekDays()"
         [minDate]="minDate()"
         [maxDate]="maxDate()"
         (daySelect)="onDaySelect($event)"
@@ -41,8 +41,8 @@
       <tls-date-picker-calendar
         [viewDate]="viewDate()"
         [selectedDate]="value()"
-        [weekStartsOn]="weekStartsOn()"
-        [weekDays]="weekDays()"
+        [weekStartsOn]="resolvedWeekStartsOn()"
+        [weekDays]="resolvedWeekDays()"
         [minDate]="minDate()"
         [maxDate]="maxDate()"
         (daySelect)="onDaySelect($event)"

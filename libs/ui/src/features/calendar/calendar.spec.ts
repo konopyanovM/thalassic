@@ -1,6 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, EnvironmentProviders, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Day } from 'date-fns';
+import { ru } from 'date-fns/locale';
+import { LOCALE_CONFIG, provideWeekStartsOn } from '../../abstract/locale';
 import { Calendar } from './calendar';
+import { CALENDAR_CONFIG } from './calendar.token';
+import { DEFAULT_CALENDAR_CONFIG } from './calendar.config';
 import { DAYS_PER_WEEK, MAX_DAY_MARKERS, MONTH_GRID_ROWS } from './calendar.constants';
 import { CalendarEvent, CalendarRange } from './calendar.types';
 
@@ -490,5 +495,52 @@ describe('Calendar', () => {
     expect(tokenChip.classList).toContain('tls-calendar-event__button--success');
     expect(plainChip.classList).not.toContain('tls-calendar-event__button--success');
     expect(plainChip.className).toBe('tls-calendar-event__button');
+  });
+});
+
+describe('Calendar week start', () => {
+  const createCalendar = (providers: (Provider | EnvironmentProviders)[]) => {
+    TestBed.configureTestingModule({ imports: [Calendar], providers });
+    const fixture = TestBed.createComponent(Calendar);
+    fixture.componentRef.setInput('activeDate', new Date(2026, 6, 20));
+    return fixture;
+  };
+  const firstWeekday = (fixture: ComponentFixture<Calendar>) =>
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('.tls-calendar-month-view__weekday')
+      ?.textContent?.trim();
+
+  it("starts the month grid on the locale's first day", async () => {
+    const fixture = createCalendar([
+      { provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } },
+    ]);
+    await fixture.whenStable();
+
+    expect(firstWeekday(fixture)).toBe('пн');
+  });
+
+  it('re-emits rangeChange when the token changes', async () => {
+    const source = signal<Day>(0);
+    const fixture = createCalendar([provideWeekStartsOn(() => source)]);
+    const ranges: CalendarRange[] = [];
+    fixture.componentInstance.rangeChange.subscribe(range => ranges.push(range));
+    await fixture.whenStable();
+
+    source.set(1);
+    await fixture.whenStable();
+
+    expect(firstWeekday(fixture)).toBe('Mo');
+    expect(ranges.at(-1)?.start.getDay()).toBe(1);
+    expect(ranges.at(-2)?.start.getDay()).toBe(0);
+  });
+
+  it('the config wins over the token', async () => {
+    const fixture = createCalendar([
+      provideWeekStartsOn(() => signal<Day>(1)),
+      { provide: CALENDAR_CONFIG, useValue: { ...DEFAULT_CALENDAR_CONFIG, weekStartsOn: 3 } },
+    ]);
+    await fixture.whenStable();
+
+    expect(firstWeekday(fixture)).toBe('We');
   });
 });

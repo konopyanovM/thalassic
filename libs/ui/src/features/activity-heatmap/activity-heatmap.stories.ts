@@ -30,7 +30,6 @@ const meta: Meta<ActivityHeatmapComponent> = {
     levels: 5,
     color: 'primary',
     size: 'md',
-    weekStartsOn: 0,
     weekdayLabelInterval: 2,
     showMonthLabels: true,
     showWeekdayLabels: true,

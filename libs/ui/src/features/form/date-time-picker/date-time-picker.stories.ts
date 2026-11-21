@@ -10,7 +10,6 @@ const meta: Meta<DateTimePickerComponent> = {
     value: null,
     mode: DEFAULT_DATE_TIME_PICKER_CONFIG.mode,
     inline: DEFAULT_DATE_TIME_PICKER_CONFIG.inline,
-    weekStartsOn: DEFAULT_DATE_TIME_PICKER_CONFIG.weekStartsOn,
     size: DEFAULT_DATE_TIME_PICKER_CONFIG.size,
     ...STORY_FORM_CONTROL_ARGS,
   },

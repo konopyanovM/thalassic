@@ -30,10 +30,16 @@ export interface CalendarConfig {
   view: calendarView;
   /** Views the switcher offers, in the order they appear; a single entry hides the switcher. */
   views: calendarView[];
-  /** First day of the week (`date-fns` convention: 0 = Sunday). */
-  weekStartsOn: Day;
-  /** Short weekday labels, Sunday-first; rotated to honour `weekStartsOn`. */
-  weekDays: string[];
+  /**
+   * First day of the week (`date-fns` convention: 0 = Sunday) for every calendar, over the
+   * app-wide `WEEK_STARTS_ON`. Unset, calendars follow that global value.
+   */
+  weekStartsOn?: Day;
+  /**
+   * Short weekday labels, Sunday-first, for every calendar; rotated to honour `weekStartsOn`.
+   * Unset, they are the configured `date-fns` locale's own.
+   */
+  weekDays?: string[];
   /** First hour rendered by the week/day time-grid. */
   hourStart: number;
   /** Last hour rendered by the week/day time-grid. */
@@ -49,8 +55,6 @@ export interface CalendarConfig {
 export const DEFAULT_CALENDAR_CONFIG: CalendarConfig = {
   view: 'month',
   views: CALENDAR_VIEW_ORDER,
-  weekStartsOn: 0,
-  weekDays: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
   hourStart: 0,
   hourEnd: 24,
   showAllDayRow: true,

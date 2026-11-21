@@ -17,7 +17,13 @@ import {
 } from '@angular/core';
 import { Day, format, isAfter, isBefore } from 'date-fns';
 import { FORM_CONTROL, ValueFormControl } from '../../../abstract/form';
-import { isHour12, localeFormatOptions, LOCALE_CONFIG } from '../../../abstract/locale';
+import {
+  injectWeekDays,
+  injectWeekStartsOn,
+  isHour12,
+  localeFormatOptions,
+  LOCALE_CONFIG,
+} from '../../../abstract/locale';
 import { controlSize } from '../../../types';
 import { Icon, systemIcon } from '../../icon';
 import { Loader } from '../../loader';
@@ -83,8 +89,18 @@ export class DateTimePicker extends ValueFormControl<Date | null> {
     { transform: booleanAttribute },
   );
   public readonly yearsPerPage: InputSignal<number> = input<number>(this.config.yearsPerPage);
-  public readonly weekStartsOn: InputSignal<Day> = input<Day>(this.config.weekStartsOn);
-  public readonly weekDays: InputSignal<string[]> = input<string[]>(this.config.weekDays);
+  /**
+   * First day of the week (`date-fns` convention: 0 = Sunday) for this instance alone. Unset, it
+   * follows the component config's `weekStartsOn`, then the app-wide `WEEK_STARTS_ON`.
+   */
+  public readonly weekStartsOn: InputSignal<Day | undefined> = input<Day | undefined>(undefined);
+  /**
+   * Weekday names, Sunday first, for this instance alone. Unset, they follow the component
+   * config's `weekDays`, then the configured `date-fns` locale.
+   */
+  public readonly weekDays: InputSignal<string[] | undefined> = input<string[] | undefined>(
+    undefined,
+  );
   /** Earliest selectable day, inclusive; the calendar disables earlier days. */
   public readonly minDate: InputSignal<Date | null> = input<Date | null>(null);
   /** Latest selectable day, inclusive; the calendar disables later days. */
@@ -103,6 +119,17 @@ export class DateTimePicker extends ValueFormControl<Date | null> {
   );
 
   // Computed
+  /** The first day of the week this instance lays its days out from. */
+  protected readonly resolvedWeekStartsOn: Signal<Day> = injectWeekStartsOn(
+    this.weekStartsOn,
+    this.config.weekStartsOn,
+  );
+  /** The weekday names this instance heads its days with, Sunday first. */
+  protected readonly resolvedWeekDays: Signal<string[]> = injectWeekDays(
+    this.weekDays,
+    this.config.weekDays,
+    'short',
+  );
   protected readonly hostClasses: Signal<string[]> = computed(() => {
     const classes: string[] = ['tls-date-time-picker'];
 

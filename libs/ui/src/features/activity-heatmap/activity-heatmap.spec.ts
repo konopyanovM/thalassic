@@ -1,4 +1,8 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Day } from 'date-fns';
+import { ru } from 'date-fns/locale';
+import { LOCALE_CONFIG, provideWeekStartsOn } from '../../abstract/locale';
 import { ActivityHeatmap } from './activity-heatmap';
 import { DAYS_PER_WEEK } from './activity-heatmap.constants';
 import { ActivityHeatmapDay, ActivityHeatmapEntry } from './activity-heatmap.types';
@@ -139,5 +143,41 @@ describe('ActivityHeatmap', () => {
       '.tls-activity-heatmap__month',
     );
     expect(Array.from(months).map(month => month.textContent?.trim())).toEqual(['Mar']);
+  });
+});
+
+describe('ActivityHeatmap week start', () => {
+  it('follows the token when no input is set', async () => {
+    TestBed.configureTestingModule({
+      imports: [ActivityHeatmap],
+      providers: [provideWeekStartsOn(() => signal<Day>(1))],
+    });
+    const fixture = TestBed.createComponent(ActivityHeatmap);
+    fixture.componentRef.setInput('startDate', new Date(2026, 2, 1));
+    fixture.componentRef.setInput('endDate', new Date(2026, 2, 28));
+    fixture.componentRef.setInput('weekdayLabelInterval', 1);
+    await fixture.whenStable();
+
+    const labels = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.tls-activity-heatmap__weekday'),
+    ).map(weekday => weekday.textContent?.trim() ?? '');
+    expect(labels[0]).toBe('Mon');
+  });
+
+  it('names its rows in the configured locale', async () => {
+    TestBed.configureTestingModule({
+      imports: [ActivityHeatmap],
+      providers: [{ provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } }],
+    });
+    const fixture = TestBed.createComponent(ActivityHeatmap);
+    fixture.componentRef.setInput('startDate', new Date(2026, 2, 1));
+    fixture.componentRef.setInput('endDate', new Date(2026, 2, 28));
+    fixture.componentRef.setInput('weekdayLabelInterval', 1);
+    await fixture.whenStable();
+
+    const labels = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.tls-activity-heatmap__weekday'),
+    ).map(weekday => weekday.textContent?.trim() ?? '');
+    expect(labels[0]).toBe('пнд');
   });
 });

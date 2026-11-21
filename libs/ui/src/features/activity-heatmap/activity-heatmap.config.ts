@@ -18,10 +18,17 @@ export interface ActivityHeatmapLabels {
 export interface ActivityHeatmapConfig {
   /** Intensity steps including the empty one, so `levels - 1` shades carry activity. */
   levels: number;
-  /** First day of the week (`date-fns` convention: 0 = Sunday); becomes the grid's first row. */
-  weekStartsOn: Day;
-  /** Short weekday labels, Sunday-first; rotated to honour `weekStartsOn`. */
-  weekDays: string[];
+  /**
+   * First day of the week (`date-fns` convention: 0 = Sunday) for every heatmap, over the
+   * app-wide `WEEK_STARTS_ON`; becomes the grid's first row. Unset, heatmaps follow that
+   * global value.
+   */
+  weekStartsOn?: Day;
+  /**
+   * Short weekday labels, Sunday-first, for every heatmap; rotated to honour `weekStartsOn`.
+   * Unset, they are the configured `date-fns` locale's own.
+   */
+  weekDays?: string[];
   /** Length of the default range in months, used when no `startDate` is given. */
   rangeMonths: number;
   /** Every nth weekday row carries a label, so dense grids stay legible; 1 labels every row. */
@@ -39,8 +46,6 @@ export interface ActivityHeatmapConfig {
 
 export const DEFAULT_ACTIVITY_HEATMAP_CONFIG: ActivityHeatmapConfig = {
   levels: 5,
-  weekStartsOn: 0,
-  weekDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   rangeMonths: 12,
   weekdayLabelInterval: 2,
   color: 'primary',

@@ -8,8 +8,16 @@ export interface DateTimePickerConfig {
   placeholder: string;
   size: controlSize;
   yearsPerPage: number;
-  weekStartsOn: Day;
-  weekDays: string[];
+  /**
+   * First day of the week (`date-fns` convention: 0 = Sunday) for every date-time picker, over
+   * the app-wide `WEEK_STARTS_ON`. Unset, pickers follow that global value.
+   */
+  weekStartsOn?: Day;
+  /**
+   * Short weekday labels, Sunday-first, for every date-time picker. Unset, they are the
+   * configured `date-fns` locale's own.
+   */
+  weekDays?: string[];
 }
 
 export const DEFAULT_DATE_TIME_PICKER_CONFIG: DateTimePickerConfig = {
@@ -18,6 +26,4 @@ export const DEFAULT_DATE_TIME_PICKER_CONFIG: DateTimePickerConfig = {
   placeholder: '',
   size: 'md',
   yearsPerPage: 12,
-  weekStartsOn: 0,
-  weekDays: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
 };

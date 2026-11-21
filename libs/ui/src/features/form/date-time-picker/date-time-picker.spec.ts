@@ -2,6 +2,9 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { Day } from 'date-fns';
+import { ru } from 'date-fns/locale';
+import { LOCALE_CONFIG, provideWeekStartsOn } from '../../../abstract/locale';
 import { Icon } from '../../icon';
 import { DateTimePicker } from './date-time-picker';
 import { dateTimePickerMode } from './date-time-picker.types';
@@ -229,5 +232,39 @@ describe('DateTimePicker', () => {
 
       expect(queryHeader(fixture.nativeElement)?.textContent?.trim()).toBe('March 2017');
     });
+  });
+});
+
+describe('DateTimePicker week start', () => {
+  it('opens on a Monday-first grid under a Monday token', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideWeekStartsOn(() => signal<Day>(1))],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.inline.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const firstWeekday = (fixture.nativeElement as HTMLElement)
+      .querySelector('.tls-date-picker-calendar__weekday')
+      ?.textContent?.trim();
+    expect(firstWeekday).toBe('Mo');
+  });
+
+  it('names its columns in the configured locale', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [{ provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } }],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.inline.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const firstWeekday = (fixture.nativeElement as HTMLElement)
+      .querySelector('.tls-date-picker-calendar__weekday')
+      ?.textContent?.trim();
+    expect(firstWeekday).toBe('пн');
   });
 });

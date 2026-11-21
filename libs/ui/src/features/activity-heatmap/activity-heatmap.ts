@@ -23,7 +23,12 @@ import {
   startOfWeek,
   subMonths
 } from 'date-fns';
-import { LOCALE_CONFIG, localeFormatOptions } from '../../abstract/locale';
+import {
+  injectWeekDays,
+  injectWeekStartsOn,
+  LOCALE_CONFIG,
+  localeFormatOptions,
+} from '../../abstract/locale';
 import { color, controlSize } from '../../types';
 import { NOW_REFRESH_INTERVAL_MS } from '../../constants';
 import { createDaySignal, createNowSignal, rotateWeekDays } from '../../utils';
@@ -85,9 +90,19 @@ export class ActivityHeatmap {
    * derived from the busiest day, so the scale always spans the data.
    */
   public readonly thresholds = input<number[] | undefined>(undefined);
-  public readonly weekStartsOn: InputSignal<Day> = input<Day>(this._config.weekStartsOn);
-  /** Short weekday labels, Sunday-first; rotated to honour `weekStartsOn`. */
-  public readonly weekDays: InputSignal<string[]> = input<string[]>(this._config.weekDays);
+  /**
+   * First day of the week (`date-fns` convention: 0 = Sunday) for this instance alone. Unset, it
+   * follows the component config's `weekStartsOn`, then the app-wide `WEEK_STARTS_ON`.
+   */
+  public readonly weekStartsOn: InputSignal<Day | undefined> = input<Day | undefined>(undefined);
+  /**
+   * Short weekday labels, Sunday-first, for this instance alone; rotated to honour
+   * `weekStartsOn`. Unset, they follow the component config's `weekDays`, then the configured
+   * `date-fns` locale.
+   */
+  public readonly weekDays: InputSignal<string[] | undefined> = input<string[] | undefined>(
+    undefined,
+  );
   /** Every nth weekday row carries a label; 1 labels all seven, 2 labels every other row. */
   public readonly weekdayLabelInterval: InputSignalWithTransform<number, unknown> = input(
     this._config.weekdayLabelInterval,
@@ -127,6 +142,17 @@ export class ActivityHeatmap {
   private readonly _today = createDaySignal(createNowSignal(NOW_REFRESH_INTERVAL_MS));
 
   // Computed
+  /** The first day of the week this instance lays its days out from. */
+  protected readonly resolvedWeekStartsOn: Signal<Day> = injectWeekStartsOn(
+    this.weekStartsOn,
+    this._config.weekStartsOn,
+  );
+  /** The weekday names this instance heads its days with, Sunday first. */
+  protected readonly resolvedWeekDays: Signal<string[]> = injectWeekDays(
+    this.weekDays,
+    this._config.weekDays,
+    'abbreviated',
+  );
   /** Steps actually rendered; a heatmap needs an empty step plus at least one active one. */
   protected readonly resolvedLevels: Signal<number> = computed(() =>
     Math.max(MIN_LEVELS, Math.floor(this.levels())),
@@ -140,7 +166,7 @@ export class ActivityHeatmap {
   /** Weekday rows, each holding one weekday's cell across every week column. */
   protected readonly rows: Signal<ActivityHeatmapRow[]> = computed(() => {
     const { start, end } = this._range();
-    const weekStartsOn = this.weekStartsOn();
+    const weekStartsOn = this.resolvedWeekStartsOn();
     const totals = aggregateActivityEntries(this.entries());
     const today = this._today();
 
@@ -150,7 +176,7 @@ export class ActivityHeatmap {
     });
 
     const thresholds = this._resolveThresholds(days, totals, start, end);
-    const weekdayLabels = rotateWeekDays(this.weekDays(), weekStartsOn);
+    const weekdayLabels = rotateWeekDays(this.resolvedWeekDays(), weekStartsOn);
     const interval = Math.max(1, Math.floor(this.weekdayLabelInterval()));
 
     const rows: ActivityHeatmapRow[] = weekdayLabels.map((label, index) => ({
