@@ -15,5 +15,10 @@
     } @else {
       {{ option.label }}
     }
+    <!-- A row of a list is marked chosen by a check at its end, the way a
+         platform's list of choices marks it, rather than by a fill. -->
+    @if (variant() === 'list' && isSelected(option.value)) {
+      <tls-icon class="tls-toggle-group__check" name="check" aria-hidden="true" />
+    }
   </button>
 }

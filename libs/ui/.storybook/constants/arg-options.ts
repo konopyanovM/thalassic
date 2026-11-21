@@ -60,6 +60,7 @@ export const STORY_TOGGLE_GROUP_VARIANT_OPTIONS: toggleGroupVariant[] = [
   'filled',
   'tonal',
   'segmented',
+  'list',
 ] as const;
 
 export const STORY_TABS_VARIANT_OPTIONS: tabsVariant[] = ['flat', 'outlined', 'segmented', 'grouped'] as const;

@@ -82,6 +82,19 @@ export const SegmentedVertical: Story = {
   },
 };
 
+export const List: Story = {
+  name: 'List (rows with a check)',
+  args: {
+    options: ['English', 'Русский', 'Қазақша'],
+    value: ['English'],
+    multiple: false,
+    variant: 'list',
+    orientation: 'vertical',
+    fluid: true,
+    size: 'lg',
+  },
+};
+
 export const Multiple: Story = {
   name: 'Multiple (plain strings)',
   args: {

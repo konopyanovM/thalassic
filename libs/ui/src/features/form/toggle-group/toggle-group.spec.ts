@@ -161,4 +161,45 @@ describe('ToggleGroup', () => {
       expect(host().classList).toContain('tls-toggle-group--fluid');
     });
   });
+
+  describe('as a list', () => {
+    const options = () =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.tls-toggle-group__option',
+        ),
+      );
+
+    beforeEach(async () => {
+      fixture.componentRef.setInput('variant', 'list');
+      fixture.componentRef.setInput('orientation', 'vertical');
+      await fixture.whenStable();
+    });
+
+    it('marks the chosen row with a check, and only that row', () => {
+      const checked = options().map(option => option.querySelector('.tls-toggle-group__check') !== null);
+
+      expect(checked).toEqual([false, true, false]);
+    });
+
+    it('moves the check to a row as it is chosen', async () => {
+      options()[2].click();
+      await fixture.whenStable();
+
+      const checked = options().map(option => option.querySelector('.tls-toggle-group__check') !== null);
+      expect(checked).toEqual([false, false, true]);
+    });
+
+    it('still reports each row as pressed or not', () => {
+      expect(options().map(option => option.getAttribute('aria-pressed'))).toEqual([
+        'false',
+        'true',
+        'false',
+      ]);
+    });
+
+    it('keeps no travelling pill', () => {
+      expect((fixture.nativeElement as HTMLElement).hasAttribute('data-sliding-indicator')).toBe(false);
+    });
+  });
 });

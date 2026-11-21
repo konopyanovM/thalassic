@@ -1,0 +1,102 @@
+@use '../../mixins' as mixins;
+
+// List — the options as the rows of an inset-grouped list (Apple HIG): one
+// rounded surface whose rows meet edge to edge with a line between them, the
+// chosen row marked by a check at its end rather than a fill. It is the look a
+// grouped tab strip takes as a list of settings, so a page of choices opened
+// from such a list continues it.
+//
+// The treatment is neutral, as the grouped strip is: it reads none of the
+// group's `color`. The surface and the hover fill each yield to an inherited
+// `--tls-toggle-group-list-*` hook, so a consumer can recolour every such list
+// beneath an ancestor.
+.tls-toggle-group.tls-toggle-group--list {
+  --tls-toggle-group-border-radius: var(--radius-lg);
+  --tls-toggle-group-border-color: var(--color-outline-variant);
+  --tls-toggle-group-list-hover-background: var(
+    --tls-toggle-group-list-hover,
+    var(--color-surface-container-high)
+  );
+
+  border: none;
+
+  background-color: var(--tls-toggle-group-list-track, var(--color-surface-container));
+
+  .tls-toggle-group__option {
+    padding: var(--control-row-padding-block) var(--spacing-4);
+
+    justify-content: space-between;
+    gap: var(--spacing-3);
+
+    // A row reads at full contrast and body weight whether or not it is
+    // chosen, as a platform's list rows do; the check alone marks the choice.
+    font-weight: var(--font-weight-regular);
+    text-align: start;
+    color: var(--color-on-surface);
+
+    // The line between two rows starts where their text does, as an
+    // inset-grouped list's separators do, rather than running edge to edge.
+    &:not(:first-child) {
+      border-top: none;
+
+      &::before {
+        content: '';
+
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: var(--spacing-4) 0;
+
+        height: var(--tls-toggle-group-border-width);
+
+        background-color: var(--tls-toggle-group-border-color);
+
+        pointer-events: none;
+      }
+    }
+
+    // The rows meet the surface's edges, which clip to its corners, so the
+    // ring is drawn inside the row where it cannot be cut off.
+    &:focus-visible {
+      outline-offset: calc(-1 * var(--control-focus-ring-width));
+    }
+
+    @include mixins.hover-capable {
+      &:not(.tls-toggle-group__option--disabled):not(:disabled):hover {
+        background-color: var(--tls-toggle-group-list-hover-background);
+      }
+    }
+
+    // A held press, on every device: one step past the hover fill, mixed from
+    // the row's own text colour so it deepens on any surface.
+    &:not(.tls-toggle-group__option--disabled):not(:disabled):active {
+      background-color: color-mix(
+        in srgb,
+        currentColor 6%,
+        var(--tls-toggle-group-list-hover-background)
+      );
+    }
+
+    &--selected {
+      background-color: transparent;
+
+      color: var(--color-on-surface);
+
+      @include mixins.hover-capable {
+        &:not(.tls-toggle-group__option--disabled):not(:disabled):hover {
+          background-color: var(--tls-toggle-group-list-hover-background);
+        }
+      }
+    }
+  }
+
+  .tls-toggle-group__check {
+    // The check's stroke scales with its box: at 1rem it draws about as heavy
+    // as the label's own strokes.
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+
+    // Selection is the primary role's.
+    color: var(--color-primary);
+  }
+}
