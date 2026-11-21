@@ -23,6 +23,7 @@ import {
   endOfMonth,
   endOfWeek,
   format,
+  isAfter,
   isSameDay,
   isSameMonth,
   isSameWeek,
@@ -52,6 +53,7 @@ import {
 import { CALENDAR_CONFIG } from './calendar.token';
 import {
   calendarCompact,
+  CalendarDateFilter,
   CalendarDayContext,
   CalendarEvent,
   CalendarEventContext,
@@ -155,6 +157,14 @@ export class Calendar {
   public readonly markersLabel = input<((events: CalendarEvent[]) => string) | undefined>(
     undefined,
   );
+  /**
+   * The earliest day that can be picked. The month grid disables every day before it, and the
+   * previous control stops at the period that holds it, since nothing earlier can be picked.
+   */
+  public readonly minDate: InputSignal<Date | null> = input<Date | null>(null);
+  /** Whether a day can be picked; the month grid disables a day it turns away. */
+  public readonly dateFilter: InputSignal<CalendarDateFilter | null> =
+    input<CalendarDateFilter | null>(null);
 
   // Outputs
   public readonly eventSelect: OutputEmitterRef<CalendarEvent> = output<CalendarEvent>();
@@ -203,6 +213,27 @@ export class Calendar {
     () =>
       this.showHeader() && (this.showNavigation() || this.showTitle() || this.showsViewSwitcher()),
   );
+
+  /** Whether an earlier period holds a day that can be picked; false at the one holding `minDate`. */
+  protected readonly canGoPrevious: Signal<boolean> = computed(() => {
+    const minDate = this.minDate();
+    if (minDate === null) return true;
+
+    const activeDate = this.activeDate();
+    let periodStart: Date;
+    switch (this.view()) {
+      case 'week':
+        periodStart = startOfWeek(activeDate, { weekStartsOn: this.weekStartsOn() });
+        break;
+      case 'day':
+        periodStart = startOfDay(activeDate);
+        break;
+      default:
+        periodStart = startOfMonth(activeDate);
+    }
+
+    return isAfter(periodStart, startOfDay(minDate));
+  });
 
   /** Whether the active period already includes today, so "Today" would be a no-op. */
   protected readonly isViewingToday: Signal<boolean> = computed(() => {
@@ -283,9 +314,9 @@ export class Calendar {
     this._step(1);
   }
 
-  /** Moves to the previous period in the current view's unit. */
+  /** Moves to the previous period in the current view's unit, never before the one holding `minDate`. */
   public previous(): void {
-    this._step(-1);
+    if (this.canGoPrevious()) this._step(-1);
   }
 
   /** Snaps the anchor date back to today. */

@@ -33,4 +33,27 @@ describe('PickerField', () => {
     const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('button');
     expect(trigger.disabled).toBe(true);
   });
+
+  it('hands the trigger the id, names and error state a form control forwards', () => {
+    fixture.componentRef.setInput('inputId', 'workout');
+    fixture.componentRef.setInput('ariaLabelledby', 'workout-label');
+    fixture.componentRef.setInput('ariaDescribedby', 'workout-error');
+    fixture.componentRef.setInput('invalid', true);
+    fixture.detectChanges();
+
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+    expect(trigger.id).toBe('workout');
+    expect(trigger.getAttribute('aria-labelledby')).toBe('workout-label');
+    expect(trigger.getAttribute('aria-describedby')).toBe('workout-error');
+    expect(trigger.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.classList).toContain('tls-form-control--show-error');
+  });
+
+  it('shows no error ring on a disabled field', () => {
+    fixture.componentRef.setInput('invalid', true);
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.classList).not.toContain('tls-form-control--show-error');
+  });
 });

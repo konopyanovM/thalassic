@@ -37,6 +37,17 @@ export class PickerField {
   readonly disabled = input(false, { transform: booleanAttribute });
   /** Accessible name for the trigger, for a value face that is not self-describing. */
   readonly ariaLabel = input<string | undefined>();
+  /**
+   * The id put on the trigger, so a `<label for>` names it as it names a native control. A
+   * form control built on the field forwards its own resolved id here.
+   */
+  readonly inputId = input<string | null>(null);
+  /** Ids of the elements naming the trigger, forwarded as a form control forwards its label. */
+  readonly ariaLabelledby = input<string | null>(null);
+  /** Ids of the elements describing the trigger: a hint, an error. */
+  readonly ariaDescribedby = input<string | null>(null);
+  /** Whether the value is refused: the field takes its error ring and the trigger reports it. */
+  readonly invalid = input(false, { transform: booleanAttribute });
 
   protected readonly hostClasses = computed(() => {
     const array = [
@@ -48,6 +59,7 @@ export class PickerField {
     if (this.open()) array.push('tls-picker-field--open');
     if (this.fluid()) array.push('tls-form-control--fluid');
     if (this.disabled()) array.push('tls-form-control--disabled');
+    if (this.invalid() && !this.disabled()) array.push('tls-form-control--show-error');
 
     return array;
   });

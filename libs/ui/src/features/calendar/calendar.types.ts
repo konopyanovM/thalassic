@@ -59,6 +59,8 @@ export interface CalendarEventContext {
  */
 export interface CalendarDayContext {
   $implicit: Date;
+  /** Whether the day can be picked: within `minDate` and let through by `dateFilter`. */
+  isDisabled: boolean;
   /** Day of the month, formatted for the active locale. */
   dayNumber: string;
   /** Whether the day belongs to the month on screen rather than the padding around it. */
@@ -69,3 +71,6 @@ export interface CalendarDayContext {
   /** Every event covering the day, in start order. */
   events: CalendarEvent[];
 }
+
+/** Whether a day can be picked; a day it turns away is drawn and announced as unavailable. */
+export type CalendarDateFilter = (date: Date) => boolean;

@@ -211,6 +211,23 @@ export const FitHeight: Story = {
 };
 
 /**
+ * Limits which days can be picked: `minDate` disables every day before it and stops the previous
+ * control at its month, and `dateFilter` turns away any other day. A disabled day stays in the
+ * keyboard's path and is announced as unavailable, but picks nothing.
+ */
+export const Limits: Story = {
+  args: {
+    minDate: new Date(),
+    dateFilter: (date: Date) => date.getDay() !== 0,
+    selectedDate: new Date(),
+  },
+  render: args => ({
+    props: args,
+    template: `<tls-calendar ${argsToTemplate(args)} [views]="['month']" compact />`,
+  }),
+};
+
+/**
  * Day cells take their fill and the size of their numbers from custom properties, so a grid can
  * sit straight on the page with larger numbers: `--tls-calendar-day-background`,
  * `--tls-calendar-outside-background`, `--tls-calendar-outside-color`,

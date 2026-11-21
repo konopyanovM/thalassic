@@ -141,7 +141,7 @@
     }
 
     @include mixins.hover-capable {
-      &:hover {
+      &:not(.tls-calendar-month-view__day--disabled):hover {
         background-color: var(--color-surface-container-low);
       }
     }
@@ -181,6 +181,15 @@
 
         color: var(--tls-calendar-outside-color, var(--color-outline));
       }
+    }
+
+    // A day that cannot be picked: its number recedes to the ink every unavailable control
+    // takes, and it answers neither the pointer nor a press. It stays in the keyboard's path,
+    // so moving across it reads it out as unavailable rather than skipping it unexplained.
+    &--disabled {
+      color: var(--control-color-disabled);
+
+      cursor: default;
     }
 
     &--today,

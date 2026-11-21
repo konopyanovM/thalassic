@@ -5,7 +5,12 @@
 
   width: var(--tls-button-width);
   min-height: var(--tls-button-height);
-  padding-inline: var(--tls-button-padding-inline);
+  // `--tls-button-inset-inline` sets the inline padding from anywhere above, in
+  // place of the size's own: a button laid out as a list row keeps a narrower
+  // inset and pulls itself out by it, so its content lines up with the column
+  // while its fill reaches into the gutter. Read with a fallback rather than
+  // declared, so a value set on an ancestor reaches it.
+  padding-inline: var(--tls-button-inset-inline, var(--tls-button-padding-inline));
 
   font-size: var(--tls-button-font-size);
   font-weight: var(--tls-button-font-weight);

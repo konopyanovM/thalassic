@@ -297,6 +297,63 @@ describe('Calendar', () => {
     expect(selected[0].textContent?.trim()).toBe('22');
   });
 
+  describe('limits', () => {
+    /** The cells of July 2026 itself, by day number, leaving out the padding months. */
+    const julyCell = (day: number): HTMLElement => {
+      const cells = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.tls-calendar-month-view__day',
+      );
+      const cell = Array.from(cells).find(
+        candidate =>
+          !candidate.classList.contains('tls-calendar-month-view__day--outside') &&
+          (candidate.textContent ?? '').trim() === String(day),
+      );
+      if (!cell) throw new Error(`July ${day} not rendered`);
+      return cell;
+    };
+    const queryPrevious = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.tls-calendar__nav-button button');
+
+    it('disables the days before the minimum and picks none of them', async () => {
+      const picked: Date[] = [];
+      component.dateSelect.subscribe(date => picked.push(date));
+      fixture.componentRef.setInput('minDate', new Date(2026, 6, 15, 18));
+      await fixture.whenStable();
+
+      expect(julyCell(14).getAttribute('aria-disabled')).toBe('true');
+      expect(julyCell(14).classList).toContain('tls-calendar-month-view__day--disabled');
+      expect(julyCell(15).getAttribute('aria-disabled')).not.toBe('true');
+
+      julyCell(14).click();
+      julyCell(14).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      julyCell(16).click();
+
+      expect(picked.map(date => date.getDate())).toEqual([16]);
+    });
+
+    it('disables a day the filter turns away', async () => {
+      fixture.componentRef.setInput('dateFilter', (date: Date) => date.getDate() !== 20);
+      await fixture.whenStable();
+
+      expect(julyCell(20).getAttribute('aria-disabled')).toBe('true');
+      expect(julyCell(21).getAttribute('aria-disabled')).not.toBe('true');
+    });
+
+    it('stops going back at the month holding the minimum', async () => {
+      fixture.componentRef.setInput('minDate', new Date(2026, 6, 15));
+      await fixture.whenStable();
+
+      expect(queryPrevious()?.disabled).toBe(true);
+      component.previous();
+      await fixture.whenStable();
+      expect(queryTitle()?.textContent).toContain('July 2026');
+
+      component.next();
+      await fixture.whenStable();
+      expect(queryPrevious()?.disabled).toBe(false);
+    });
+  });
+
   it('exposes no selection while no date is selected', () => {
     const cells = Array.from(queryDayCells());
 

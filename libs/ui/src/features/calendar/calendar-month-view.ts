@@ -38,6 +38,7 @@ import { buildMonthScrollPlan, MonthScrollPlan } from './build-month-scroll-plan
 import { buildMonthWindow, MonthWindow } from './build-month-window';
 import { CalendarEventItem } from './calendar-event';
 import { fitLanes } from './fit-lanes';
+import { isDayAvailable } from './is-day-available';
 import {
   DAY_NUMBER_FORMAT,
   DAYS_PER_WEEK,
@@ -46,6 +47,7 @@ import {
 } from './calendar.constants';
 import { CALENDAR_CONFIG } from './calendar.token';
 import {
+  CalendarDateFilter,
   CalendarDayContext,
   CalendarEvent,
   CalendarEventContext,
@@ -66,6 +68,8 @@ interface MonthDay {
   inCurrentMonth: boolean;
   isToday: boolean;
   isSelected: boolean;
+  /** Outside `minDate` or turned away by `dateFilter`: drawn and announced, never picked. */
+  isDisabled: boolean;
   hiddenCount: number;
   /** How many events cover the day in total, however the layout chooses to present them. */
   eventCount: number;
@@ -140,6 +144,11 @@ export class CalendarMonthView {
   public readonly markersLabel = input<((events: CalendarEvent[]) => string) | undefined>(
     undefined,
   );
+  /** The earliest day that can be picked; every day before it is disabled. */
+  public readonly minDate: InputSignal<Date | null> = input<Date | null>(null);
+  /** Whether a day can be picked; a day it turns away is disabled. */
+  public readonly dateFilter: InputSignal<CalendarDateFilter | null> =
+    input<CalendarDateFilter | null>(null);
 
   // Outputs
   public readonly dateSelect: OutputEmitterRef<Date> = output<Date>();
@@ -196,6 +205,8 @@ export class CalendarMonthView {
     const today = this._today();
     const selectedDate = this.selectedDate();
     const markersLabel = this.markersLabel();
+    const minDate = this.minDate();
+    const dateFilter = this.dateFilter();
 
     // A window of fixed length keeps the grid height from reflowing between months. While a
     // navigation scroll plays, the window widens to the union of the outgoing and incoming
@@ -246,15 +257,18 @@ export class CalendarMonthView {
         const inCurrentMonth = isSameMonth(date, activeDate);
         const isToday = isSameDay(date, today);
         const isSelected = selectedDate !== null && isSameDay(date, selectedDate);
+        const isDisabled = !isDayAvailable(date, minDate, dateFilter);
         return {
           date,
           dayNumber,
           inCurrentMonth,
           isToday,
           isSelected,
+          isDisabled,
           hiddenCount: hiddenPerColumn[column],
           context: {
             $implicit: date,
+            isDisabled,
             dayNumber,
             inCurrentMonth,
             isToday,
@@ -310,10 +324,15 @@ export class CalendarMonthView {
     return this._config.labels.more(count);
   }
 
-  /** Space would scroll the page; consume it and select the focused day instead. */
-  protected onDaySpace(event: Event, date: Date): void {
+  /** Picks a day by pointer or Enter; a disabled day stays focusable but picks nothing. */
+  protected onDayPick(day: MonthDay): void {
+    if (!day.isDisabled) this.dateSelect.emit(day.date);
+  }
+
+  /** Space would scroll the page; consume it and pick the focused day instead. */
+  protected onDaySpace(event: Event, day: MonthDay): void {
     event.preventDefault();
-    this.dateSelect.emit(date);
+    this.onDayPick(day);
   }
 
   // Private methods

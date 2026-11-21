@@ -32,10 +32,13 @@
             [class.tls-calendar-month-view__day--outside]="!cell.inCurrentMonth"
             [class.tls-calendar-month-view__day--today]="cell.isToday"
             [class.tls-calendar-month-view__day--selected]="cell.isSelected"
+            [class.tls-calendar-month-view__day--disabled]="cell.isDisabled"
             [selected]="cell.isSelected"
-            (click)="dateSelect.emit(cell.date)"
-            (keydown.enter)="dateSelect.emit(cell.date)"
-            (keydown.space)="onDaySpace($event, cell.date)"
+            [disabled]="cell.isDisabled"
+            [rippleDisabled]="cell.isDisabled"
+            (click)="onDayPick(cell)"
+            (keydown.enter)="onDayPick(cell)"
+            (keydown.space)="onDaySpace($event, cell)"
           >
             @if (dayTemplate(); as template) {
               <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="cell.context" />
