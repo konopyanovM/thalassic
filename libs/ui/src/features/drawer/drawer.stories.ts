@@ -2,6 +2,7 @@ import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { Component, inject, input } from '@angular/core';
 import { Meta, moduleMetadata, StoryObj } from '@storybook/angular';
 import { Button } from '../button';
+import { DialogBody, DialogFooter, DialogHeader, DialogTitleDirective } from '../dialog';
 import { DrawerRef } from './drawer-ref';
 import { DrawerService } from './drawer.service';
 import { drawerSide, drawerSize } from './drawer.types';
@@ -13,19 +14,21 @@ interface DrawerData {
 
 @Component({
   selector: 'tls-story-drawer-content',
+  // A drawer lays its content out with the dialog's parts, so content shown as
+  // a dialog on one screen and a drawer on another is written once.
   template: `
-    <div class="tls-drawer__header">
-      <span class="tls-drawer__title">{{ data.title }}</span>
-    </div>
-    <div class="tls-drawer__body">
+    <tls-dialog-header>
+      <h2 tlsDialogTitle>{{ data.title }}</h2>
+    </tls-dialog-header>
+    <tls-dialog-body>
       <p>{{ data.message }}</p>
-    </div>
-    <div class="tls-drawer__footer">
-      <tls-button variant="outlined" (click)="drawerRef.close(false)">Cancel</tls-button>
+    </tls-dialog-body>
+    <tls-dialog-footer>
+      <tls-button variant="text" (click)="drawerRef.close(false)">Cancel</tls-button>
       <tls-button (click)="drawerRef.close(true)">Confirm</tls-button>
-    </div>
+    </tls-dialog-footer>
   `,
-  imports: [Button],
+  imports: [Button, DialogBody, DialogFooter, DialogHeader, DialogTitleDirective],
 })
 class DrawerContentComponent {
   protected readonly drawerRef = inject<DrawerRef<boolean>>(DrawerRef);

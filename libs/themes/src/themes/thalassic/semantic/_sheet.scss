@@ -9,4 +9,7 @@
   // Paired with the circular value under the squircle treatment, which needs
   // a larger radius to read as the same rounding.
   --sheet-radius-squircle: var(--radius-4xl);
+  // The gutter between a sheet's edge and its content: a phone's, narrower than
+  // a dialog's, since a sheet already spans the screen's width.
+  --sheet-padding: var(--spacing-4);
 }

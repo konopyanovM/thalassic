@@ -1,6 +1,9 @@
-@forward 'components';
+// The design system's Sass tooling — mixins and functions only, no CSS of its
+// own — for any stylesheet to `@use` as `core`, component stylesheets above
+// all. It must stay free of output: a component stylesheet that loads a module
+// emitting CSS compiles its own copy of that CSS, scoped to the component, so
+// every component would carry the global rules again, each copy outranking the
+// classes it was meant to sit under. The global rules — the reset, the root
+// settings, the layout container and the utility classes — are `global`,
+// loaded once by an app's global stylesheet.
 @forward 'tools';
-@forward 'utils';
-
-@forward 'reset';
-@forward 'settings';

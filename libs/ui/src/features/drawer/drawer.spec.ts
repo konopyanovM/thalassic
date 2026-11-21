@@ -2,6 +2,7 @@ import { Direction, Directionality } from '@angular/cdk/bidi';
 import { ApplicationRef, Component, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MOTION_ATTRIBUTE, PanEvent } from '@thalassic/core';
+import { DialogHeader, DialogTitleDirective } from '../dialog';
 import { DrawerSharedDirective } from './drawer-shared.directive';
 import { DrawerTriggerDirective } from './drawer-trigger.directive';
 import { DrawerRef } from './drawer-ref';
@@ -40,6 +41,12 @@ function createPointerEvent(type: string, options: PointerOptions): PointerEvent
 
 @Component({ template: '<p>Drawer content</p>' })
 class DrawerContentComponent {}
+
+@Component({
+  imports: [DialogHeader, DialogTitleDirective],
+  template: '<tls-dialog-header><h2 tlsDialogTitle>Move session</h2></tls-dialog-header>',
+})
+class TitledContentComponent {}
 
 @Component({
   imports: [DrawerSharedDirective],
@@ -148,6 +155,36 @@ describe('DrawerService', () => {
   function drawerElement(): HTMLElement | null {
     return document.querySelector('tls-drawer');
   }
+
+  describe('content laid out with the dialog parts', () => {
+    it('is named by its title', async () => {
+      service.open(TitledContentComponent, { side: 'bottom' });
+      flush();
+      await Promise.resolve();
+      flush();
+
+      const title = document.querySelector('tls-drawer h2');
+      expect(title?.id).toBeTruthy();
+      expect(drawerElement()?.getAttribute('aria-labelledby')).toBe(title?.id);
+    });
+
+    it('keeps a name the opener passed over its title', async () => {
+      service.open(TitledContentComponent, { side: 'bottom', ariaLabel: 'Pick a day' });
+      flush();
+      await Promise.resolve();
+      flush();
+
+      expect(drawerElement()?.getAttribute('aria-label')).toBe('Pick a day');
+      expect(drawerElement()?.hasAttribute('aria-labelledby')).toBe(false);
+    });
+
+    it('marks a drawer without a close button, so its header keeps only the gutter', () => {
+      service.open(TitledContentComponent, { side: 'bottom', closeable: false });
+      flush();
+
+      expect(drawerElement()?.classList).not.toContain('tls-drawer--closeable');
+    });
+  });
 
   // jsdom lays nothing out, so the panel reports a zero box and the drag would
   // have no extent to measure its progress against.

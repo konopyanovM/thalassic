@@ -10,6 +10,10 @@ export interface DrawerConfig {
    * panel that ignores backdrop clicks still owes keyboard users a way out.
    */
   escapeClose: boolean;
+  /**
+   * Rounds a side drawer's inner edge. A top or bottom drawer is a sheet and
+   * always rounds its inner corners, whatever this says.
+   */
   rounded: boolean;
   /**
    * Renders a grabber pill on the edge facing the viewport and makes the panel

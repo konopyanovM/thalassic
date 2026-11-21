@@ -25,7 +25,7 @@
 }
 
 .tls-dialog-backdrop {
-  --tls-dialog-backdrop: rgb(0 0 0 / 0.4);
+  --tls-dialog-backdrop: var(--overlay-backdrop);
 
   background-color: var(--tls-dialog-backdrop);
 

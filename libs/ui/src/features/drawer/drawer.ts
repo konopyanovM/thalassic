@@ -119,6 +119,7 @@ export class Drawer extends CdkDialogContainer {
       `tls-drawer--${this._state()}`,
     ];
     if (this._tlsConfig.rounded) classes.push('tls-drawer--rounded');
+    if (this._tlsConfig.closeable) classes.push('tls-drawer--closeable');
     if (this._tlsConfig.grabber) classes.push('tls-drawer--grabber');
     // The component, not the stylesheet, moves a panel that slides from its
     // origin or opens under a drag.

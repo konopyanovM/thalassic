@@ -1,0 +1,9 @@
+// The design system's global CSS: the layout container, the utility classes,
+// the reset and the root settings. Loaded once, by an app's global stylesheet
+// (`@use '@thalassic/core/styles/global';`), never by a component's, which
+// takes the tooling alone from `@thalassic/core/styles`. In the order the rules
+// have always cascaded in.
+@use 'components';
+@use 'utils';
+@use 'reset';
+@use 'settings';

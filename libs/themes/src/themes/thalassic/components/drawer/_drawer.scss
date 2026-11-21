@@ -32,7 +32,7 @@
 }
 
 .tls-drawer-backdrop {
-  --tls-drawer-backdrop: rgb(0 0 0 / 0.4);
+  --tls-drawer-backdrop: var(--overlay-backdrop);
 
   background-color: var(--tls-drawer-backdrop);
 
@@ -44,7 +44,7 @@
 }
 
 .tls-drawer {
-  --tls-drawer-background: var(--surface-overlay);
+  --tls-drawer-background: var(--surface-sheet);
   --tls-drawer-color: var(--color-on-surface);
   --tls-drawer-border-radius: var(--radius-xl);
 
@@ -58,6 +58,14 @@
   --tls-drawer-close-size: var(--control-height-sm);
   --tls-drawer-close-icon-size: 16px;
   --tls-drawer-close-padding: var(--spacing-4);
+
+  // A drawer is a CDK dialog underneath, and its content lays itself out with
+  // the dialog's parts — header and title, body, footer — so content shown as a
+  // dialog on one screen and a drawer on another is written once. The parts
+  // read their spacing from these, which take the drawer's own.
+  --tls-dialog-padding: var(--tls-drawer-padding);
+  --tls-dialog-close-padding: var(--tls-drawer-close-padding);
+  --tls-dialog-close-button-size: var(--tls-drawer-close-size);
   --tls-drawer-grabber-length: var(--grabber-length);
   --tls-drawer-grabber-thickness: var(--grabber-thickness);
   --tls-drawer-grabber-inset: var(--grabber-inset);
@@ -174,31 +182,9 @@
     @include mixins.grabber-pill(var(--tls-drawer-grabber-thickness));
   }
 
-  &__header {
-    padding: var(--tls-drawer-padding) var(--tls-drawer-padding) 0;
-  }
-
-  &__title {
-    font-size: var(--font-title-large-size);
-    font-weight: var(--font-weight-medium);
-    line-height: var(--font-title-large-line-height);
-    color: var(--color-on-surface);
-  }
-
-  &__body {
-    flex: 1;
-    padding: var(--spacing-4) var(--tls-drawer-padding);
-    overflow-y: auto;
-    // Scrolling the drawer's content must not chain into scrolling the page behind it.
-    overscroll-behavior: contain;
-  }
-
-  &__footer {
-    padding: 0 var(--tls-drawer-padding) var(--tls-drawer-padding);
-
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--spacing-3);
+  // With no close button, a header keeps only the gutter at its end rather than
+  // the room a dialog header leaves for one.
+  &:not(.tls-drawer--closeable) .tls-dialog__header {
+    padding-inline-end: var(--tls-drawer-padding);
   }
 }

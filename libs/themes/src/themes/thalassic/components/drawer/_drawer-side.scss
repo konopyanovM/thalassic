@@ -22,11 +22,13 @@
     max-width: 100dvw;
   }
 
-  // Pinned across the full width of an edge, a top or bottom drawer is a sheet,
-  // and rounds its inner corners as one.
+  // Pinned across the full width of an edge, a top or bottom drawer is a sheet:
+  // it always rounds its inner corners, as every sheet does, and keeps a sheet's
+  // narrower gutter.
   &--top,
   &--bottom {
     --tls-drawer-border-radius: var(--sheet-radius);
+    --tls-drawer-padding: var(--sheet-padding);
 
     width: 100dvw;
     height: var(--tls-drawer-size);
@@ -131,6 +133,9 @@
 
     padding-block-start: env(safe-area-inset-top);
 
+    border-end-start-radius: var(--tls-drawer-border-radius);
+    border-end-end-radius: var(--tls-drawer-border-radius);
+
     .tls-drawer__grabber {
       inset-block-end: var(--tls-drawer-grabber-inset);
     }
@@ -150,6 +155,9 @@
 
     padding-block-end: env(safe-area-inset-bottom);
 
+    border-start-start-radius: var(--tls-drawer-border-radius);
+    border-start-end-radius: var(--tls-drawer-border-radius);
+
     .tls-drawer__grabber {
       inset-block-start: var(--tls-drawer-grabber-inset);
     }
@@ -159,8 +167,8 @@
     }
   }
 
-  // Rounds the inner edge only (the two corners facing the viewport). Opt-in; the
-  // drawer sits flush by default.
+  // A side drawer rounds its inner edge (the two corners facing the viewport)
+  // only on request; it sits flush by default.
   &--rounded {
     &.tls-drawer--start {
       border-radius: 0 var(--tls-drawer-border-radius) var(--tls-drawer-border-radius) 0;
@@ -168,14 +176,6 @@
 
     &.tls-drawer--end {
       border-radius: var(--tls-drawer-border-radius) 0 0 var(--tls-drawer-border-radius);
-    }
-
-    &.tls-drawer--top {
-      border-radius: 0 0 var(--tls-drawer-border-radius) var(--tls-drawer-border-radius);
-    }
-
-    &.tls-drawer--bottom {
-      border-radius: var(--tls-drawer-border-radius) var(--tls-drawer-border-radius) 0 0;
     }
   }
 

@@ -8,3 +8,9 @@
 :root {
   --overlay-shadow: var(--shadow-lg);
 }
+
+// The dimming laid over the page behind a modal layer — a dialog, a drawer, a
+// sheet — so every modal surface shuts the page away by the same amount.
+:root {
+  --overlay-backdrop: rgb(0 0 0 / 0.4);
+}

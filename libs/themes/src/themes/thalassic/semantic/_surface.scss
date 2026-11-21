@@ -30,3 +30,17 @@
 .tls-dark {
   --surface-overlay: var(--color-surface-container-highest);
 }
+
+// A layer pinned to an edge of the screen: a drawer, a sheet. Unlike a menu or
+// a dialog it floats beside nothing — the backdrop and the edge it slides from
+// already set it apart — so in dark mode it keeps a panel's tone rather than
+// the overlay's lighter one, as Material 3 sets its sheets and drawers on a low
+// container and iOS a sheet on the plain background. In light mode it is the
+// brightest surface, as every layer is.
+:root {
+  --surface-sheet: var(--color-surface-container-lowest);
+}
+
+.tls-dark {
+  --surface-sheet: var(--color-surface-container);
+}
