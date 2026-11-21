@@ -127,10 +127,14 @@
     color: var(--color-on-surface);
   }
 
-  // A column of options is a list, each a full control tall, so a row keeps
-  // the target a control of its size has.
+  // A column of options is a list, each at least a full control tall, so a row
+  // keeps the target a control of its size has, and taller where what it holds
+  // runs to a second line.
   &.tls-toggle-group--vertical .tls-toggle-group__option {
-    height: var(--tls-toggle-group-option-height);
+    height: auto;
+    min-height: var(--tls-toggle-group-option-height);
+
+    padding-block: var(--spacing-2);
 
     // The gap to a neighbour runs along the block axis here, the track's edge
     // along the inline one.

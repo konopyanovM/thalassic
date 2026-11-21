@@ -26,6 +26,16 @@
   &--vertical {
     flex-direction: column;
 
+    // A row of a list is at least a control of its size tall and grows with
+    // what it holds — a label that wraps, or a line of description under it —
+    // where a row of a strip keeps the strip's one height.
+    .tls-toggle-group__option {
+      height: auto;
+      min-height: var(--tls-toggle-group-option-height);
+
+      padding-block: var(--spacing-2);
+    }
+
     .tls-toggle-group__option:not(:first-child) {
       border-top: var(--tls-toggle-group-border-width) solid var(--tls-toggle-group-border-color);
       border-inline-start: none;
