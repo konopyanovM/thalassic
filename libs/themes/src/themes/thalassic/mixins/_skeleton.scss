@@ -1,25 +1,33 @@
+@use '@thalassic/core/styles' as core;
+
 // How long one sweep takes where nothing sets `--tls-skeleton-duration`.
 $default-duration: 2500ms;
 
-// The fill a placeholder is drawn in and the sweep across it, for whichever
-// box draws one. The colours and the pace are read from the skeleton's custom
-// properties where an ancestor or the box itself sets them, and fall back to
-// the skeleton's own defaults where none does.
-@mixin skeleton-sweep {
-  background: linear-gradient(
-    110deg,
-    var(--tls-skeleton-color, var(--color-surface-variant)) 25%,
-    var(--tls-skeleton-shimmer-color, var(--color-surface)) 50%,
-    var(--tls-skeleton-color, var(--color-surface-variant)) 75%
-  );
-  background-size: 200% 100%;
-
-  animation: skeleton-shimmer var(--tls-skeleton-duration, $default-duration) linear infinite;
-}
-
-// The fill at rest.
+// The fill at rest, which every placeholder is drawn in. The colour is read
+// from the skeleton's custom property where an ancestor or the box itself sets
+// it, and falls back to the skeleton's own default where none does.
 @mixin skeleton-still {
   background: var(--tls-skeleton-color, var(--color-surface-variant));
 
   animation: none;
+}
+
+// The sweep across a placeholder's fill, laid over `skeleton-still`, which the
+// box declares itself. The sweep is decorative — a placeholder reads as waiting
+// without it — so it plays at the `full` motion level only, and below it the
+// fill stays at rest. Gated on the motion tier, the rule outweighs a plain
+// modifier selector, so a variant that must not sweep is left out of the
+// selector that includes this rather than overriding it.
+@mixin skeleton-sweep {
+  @include core.motion(full) {
+    background: linear-gradient(
+      110deg,
+      var(--tls-skeleton-color, var(--color-surface-variant)) 25%,
+      var(--tls-skeleton-shimmer-color, var(--color-surface)) 50%,
+      var(--tls-skeleton-color, var(--color-surface-variant)) 75%
+    );
+    background-size: 200% 100%;
+
+    animation: skeleton-shimmer var(--tls-skeleton-duration, $default-duration) linear infinite;
+  }
 }

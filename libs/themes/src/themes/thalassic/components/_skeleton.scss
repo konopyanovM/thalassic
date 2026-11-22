@@ -13,14 +13,12 @@ $text-bar-height: 0.75em;
 
   border-radius: var(--tls-skeleton-radius);
 
-  @include mixins.skeleton-sweep;
+  @include mixins.skeleton-still;
 
-  &.tls-skeleton--no-animate {
-    @include mixins.skeleton-still;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    @include mixins.skeleton-still;
+  // A text line sweeps its bar rather than its box, and an idle skeleton
+  // draws nothing.
+  &:not(.tls-skeleton--no-animate, .tls-skeleton--text, .tls-skeleton--idle) {
+    @include mixins.skeleton-sweep;
   }
 
   // Wrapped around content, the skeleton stands as tall as that content, which
@@ -87,17 +85,11 @@ $text-bar-height: 0.75em;
       // A quarter of the bar's height, the proportion every control rounds by.
       border-radius: math.div($text-bar-height, 4);
 
-      @include mixins.skeleton-sweep;
-    }
-
-    &.tls-skeleton--no-animate::after {
       @include mixins.skeleton-still;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      &::after {
-        @include mixins.skeleton-still;
-      }
+    &:not(.tls-skeleton--no-animate)::after {
+      @include mixins.skeleton-sweep;
     }
   }
 }

@@ -43,6 +43,11 @@ export class Skeleton {
     this._config.rounded,
     { transform: booleanAttribute },
   );
+  /**
+   * Whether the fill sweeps while it waits. The sweep is decorative, so it plays
+   * only at the `full` motion level; below it the fill holds still whatever this
+   * is set to.
+   */
   public readonly animate: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
     this._config.animate,
     { transform: booleanAttribute },

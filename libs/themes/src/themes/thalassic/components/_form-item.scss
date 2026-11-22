@@ -135,16 +135,13 @@
     .form-item-control {
       border-radius: var(--tls-form-item-placeholder-radius-round);
 
+      @include mixins.skeleton-still;
       @include mixins.skeleton-sweep;
 
       @include mixins.squircle {
         border-radius: var(--tls-form-item-placeholder-radius-squircle);
 
         corner-shape: var(--corner-shape-squircle);
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        @include mixins.skeleton-still;
       }
 
       > * {
