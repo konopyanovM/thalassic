@@ -15,6 +15,8 @@ describe('resolveRoles', () => {
     expect(roles['on-primary']).toBe('#ffffff');
     expect(roles.surface).toBe('#f6fafe');
     expect(roles['surface-container-lowest']).toBe('#ffffff');
+    expect(roles.danger).toBe('#ba1a1a');
+    expect(roles['danger-container']).toBe('#ffdad6');
   });
 
   it('maps dark roles to their default palette tones', () => {
@@ -25,6 +27,8 @@ describe('resolveRoles', () => {
     expect(roles['surface-container']).toBe('#14181b');
     expect(roles['surface-container-lowest']).toBe('#000000');
     expect(roles['surface-container-highest']).toBe('#262a2e');
+    expect(roles.danger).toBe('#ffb4ab');
+    expect(roles['on-danger']).toBe('#690005');
   });
 
   it('reads an overridden role at its override and leaves the rest at their defaults', () => {
@@ -41,7 +45,7 @@ describe('resolveRoles', () => {
       resolveRoles(palettes, resolveRoleTones({}, 'light')),
     ).split('\n');
 
-    expect(declarations).toHaveLength(23);
+    expect(declarations).toHaveLength(27);
     expect(declarations[0]).toBe('--color-primary: #00658d;');
   });
 });

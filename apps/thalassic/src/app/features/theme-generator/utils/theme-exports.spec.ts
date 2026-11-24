@@ -69,6 +69,6 @@ describe('theme exports', () => {
     expect(lightBlock.startsWith(':root {\n  --color-primary: ')).toBe(true);
     expect(lightBlock).toContain(`  --color-outline-variant: ${light['outline-variant']};`);
     expect(darkBlock).toContain(`  --color-primary: ${dark.primary};`);
-    expect(content.match(/--color-/g)).toHaveLength(46);
+    expect(content.match(/--color-/g)).toHaveLength(54);
   });
 });

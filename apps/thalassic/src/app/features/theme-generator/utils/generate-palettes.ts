@@ -3,10 +3,12 @@ import { ThemeSource, TonalPalettes } from '../types';
 import { createScheme } from './create-scheme';
 
 /**
- * Derives the five tonal palettes of a theme. The variant's scheme supplies
+ * Derives the six tonal palettes of a theme. The variant's scheme supplies
  * every palette without an override. An override contributes its hue, and —
  * with `colorMatch` on — its own chroma too; otherwise the variant's chroma
  * for that palette is kept. The seed itself counts as the primary override.
+ * Danger takes no override: it is the scheme's error palette, the red a status
+ * keeps whatever the seed.
  */
 export function generatePalettes(source: ThemeSource): TonalPalettes {
   const seed = Hct.fromInt(argbFromHex(source.primary));
@@ -27,6 +29,7 @@ export function generatePalettes(source: ThemeSource): TonalPalettes {
     tertiary: source.tertiary
       ? fromInput(source.tertiary, scheme.tertiaryPalette)
       : scheme.tertiaryPalette,
+    danger: scheme.errorPalette,
     ...generateNeutralPalettes(source, scheme.neutralPalette, scheme.neutralVariantPalette),
   };
 }
