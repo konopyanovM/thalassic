@@ -260,8 +260,13 @@
       opacity: 1;
       transform: translateY(0);
 
-      transition: transform var(--motion-default) var(--motion-ease-in),
-      opacity var(--motion-default) var(--motion-ease-in);
+      // An entrance, so it decelerates into place. It points at the field that
+      // went wrong, so it is functional motion and survives reduced motion.
+      @include mixins.motion(essential) {
+        transition:
+          transform var(--motion-default) var(--motion-ease-out),
+          opacity var(--motion-default) var(--motion-ease-out);
+      }
 
       @starting-style {
         opacity: 0;

@@ -124,8 +124,8 @@
       interpolate-size: allow-keywords;
 
       animation:
-        tls-alert-fade var(--motion-default) var(--motion-ease-in) reverse both,
-        tls-alert-collapse var(--motion-default) var(--motion-ease-in) both;
+        tls-alert-fade var(--motion-fast) var(--motion-ease-in) reverse both,
+        tls-alert-collapse var(--motion-fast) var(--motion-ease-in) both;
     }
   }
 }

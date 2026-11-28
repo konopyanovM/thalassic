@@ -1,3 +1,4 @@
+@use '@thalassic/core/styles' as core;
 @use 'field-ring' as *;
 
 // The field-shaped trigger anatomy shared by panel-holding controls
@@ -80,6 +81,9 @@
   }
 
   .#{$block}__chevron {
-    transition: transform var(--motion-fast) var(--motion-ease-in-out);
+    // Turning says the panel opened, so it is essential motion.
+    @include core.motion(essential) {
+      transition: transform var(--motion-fast) var(--motion-ease-in-out);
+    }
   }
 }

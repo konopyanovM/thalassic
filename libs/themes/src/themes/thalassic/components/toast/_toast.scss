@@ -90,7 +90,7 @@
     }
 
     &--leave {
-      animation: tls-toast-fade var(--motion-default) var(--motion-ease-in) reverse both;
+      animation: tls-toast-fade var(--motion-fast) var(--motion-ease-in) reverse both;
     }
   }
 

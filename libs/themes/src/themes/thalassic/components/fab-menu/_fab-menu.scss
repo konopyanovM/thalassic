@@ -37,7 +37,7 @@
     // reduced motion; the per-entry fan-out below is decorative on top of it.
     @include core.motion(essential) {
       &--enter {
-        animation: tls-fab-menu-open var(--motion-instant) var(--motion-ease-out) both;
+        animation: tls-fab-menu-open var(--motion-fast) var(--motion-ease-out) both;
       }
 
       &--leave {

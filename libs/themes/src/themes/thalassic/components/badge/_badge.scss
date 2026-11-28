@@ -45,7 +45,7 @@
 
     @include mixins.motion(essential) {
       &--enter {
-        animation: tls-badge-pop var(--motion-instant) var(--motion-ease-out) both;
+        animation: tls-badge-pop var(--motion-fast) var(--motion-ease-out) both;
       }
 
       &--leave {

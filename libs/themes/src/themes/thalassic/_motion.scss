@@ -1,19 +1,27 @@
 :root {
-  // Duration
-  --motion-instant: 100ms; // Tooltips, ripples...
-  --motion-fast: 150ms; // Button hovers, focus states...
-  --motion-default: 250ms; // Dropdowns, modals, accordions...
-  --motion-slow: 400ms; // Page transitions, complex animations...
-  --motion-slower: 600ms; // Loading indicators, skeletons...
+  // Duration. A surface leaves one step faster than it arrives: an exit gets
+  // out of the way, while an entrance has to be followed by the eye. A longer
+  // travel takes a longer step.
+  --motion-instant: 100ms; // A press landing; exits of small surfaces (menus, dialogs, badges)
+  --motion-fast: 150ms; // State changes (hover, focus, selection); entrances of small surfaces
+  --motion-default: 250ms; // Entrances of panels and sheets, expanding regions; exits of large surfaces
+  --motion-slow: 400ms; // Surfaces crossing most of the screen (a bottom drawer)
+  --motion-slower: 600ms; // Ambient motion that is watched rather than followed
 
-  // Easing curves
+  // Easing curves. An entrance decelerates (`ease-out`), an exit accelerates
+  // (`ease-in`), and a change in place eases both ways (`ease-in-out`).
   --motion-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --motion-ease-out: cubic-bezier(0, 0, 0.2, 1);
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  // Overshoots its end and settles back, so it suits only a property that may
+  // pass its target — never a scale or an opacity heading to 0, which it would
+  // carry past 0.
   --motion-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --motion-ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
 
-  // Delays
+  // Deprecated, and removed in the next major release: a curve that dips below
+  // its start reads as hesitation in an interface, and a fixed delay stands in
+  // for sequencing, which waits out the duration of the motion it follows.
+  --motion-ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
   --motion-delay-short: 50ms;
   --motion-delay-medium: 100ms;
   --motion-delay-long: 200ms;

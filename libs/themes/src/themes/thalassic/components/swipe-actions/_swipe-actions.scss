@@ -1,3 +1,5 @@
+@use '../../mixins' as mixins;
+
 $panel-colors: primary, secondary, tertiary, success, info, warning, danger;
 
 .tls-swipe-actions {
@@ -26,7 +28,10 @@ $panel-colors: primary, secondary, tertiary, success, info, warning, danger;
     display: var(--tls-swipe-actions-content-display, block);
     grid-template-columns: var(--tls-swipe-actions-content-columns, none);
 
-    transition: transform var(--motion-default) var(--motion-ease-out);
+    // The settle back says where the row went, so it is essential motion.
+    @include mixins.motion(essential) {
+      transition: transform var(--motion-default) var(--motion-ease-out);
+    }
   }
 
   &__panel {
@@ -40,7 +45,9 @@ $panel-colors: primary, secondary, tertiary, success, info, warning, danger;
 
     overflow: hidden;
 
-    transition: width var(--motion-default) var(--motion-ease-out);
+    @include mixins.motion(essential) {
+      transition: width var(--motion-default) var(--motion-ease-out);
+    }
 
     &--start {
       inset-inline-start: 0;
@@ -85,8 +92,12 @@ $panel-colors: primary, secondary, tertiary, success, info, warning, danger;
   // for the settle after release. `--dragging` is also a public state hook for
   // styles outside the row, held for the gesture and dropped as the settle
   // begins.
+  // Gated like the transitions it cancels, so it shares their
+  // `:root[data-motion]` prefix and wins by the one extra class on top of it.
   &--dragging &__content,
   &--dragging &__panel {
-    transition: none;
+    @include mixins.motion(essential) {
+      transition: none;
+    }
   }
 }

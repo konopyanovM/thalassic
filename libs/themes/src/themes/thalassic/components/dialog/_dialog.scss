@@ -29,10 +29,13 @@
 
   background-color: var(--tls-dialog-backdrop);
 
-  // Fades in with the dialog and out with it on close, at the dialog's own
-  // pace. Under a sheet that is dragged and let go, it settles on the sheet's
-  // spring instead, so the two arrive together.
-  @include mixins.settle-transition(opacity);
+  // Fades in and out with the surface it dims. The overlay is disposed once
+  // that surface's exit ends, and the backdrop goes with it whatever its own
+  // opacity, so its fade is no slower than the briskest exit of any surface
+  // drawn over it — `--motion-instant` — and is always over first. Under a
+  // sheet that is dragged and let go, it settles on the sheet's spring
+  // instead, so the two arrive together.
+  @include mixins.settle-transition(opacity, var(--motion-instant));
 }
 
 .tls-dialog {
@@ -79,7 +82,7 @@
   // `animation-direction` change does not restart an already-finished animation).
   @include mixins.motion(essential) {
     &--enter {
-      animation: tls-dialog-open var(--motion-instant) var(--motion-ease-out) both;
+      animation: tls-dialog-open var(--motion-fast) var(--motion-ease-out) both;
     }
 
     &--leave {

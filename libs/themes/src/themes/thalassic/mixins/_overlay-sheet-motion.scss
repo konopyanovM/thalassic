@@ -16,14 +16,15 @@
     // drag-dismissal too: that pane is already at the edge the keyframe
     // would slide it to, and replaying the slide would snap it open for a
     // frame first.
-    // `--motion-default`, matching the drawer's slide: the bottom surfaces
-    // travel the same edge and must feel like one mechanism.
+    // Timed like a side drawer's slide — `--motion-default` in, a step faster
+    // out — so the panels that slide over the page move alike. A bottom drawer
+    // crossing most of the screen takes the slower step its travel calls for.
     &.#{$block}--enter:not(.#{$block}--dragging):not(.#{$block}--settling) {
       animation: $keyframes var(--motion-default) var(--motion-ease-out) both;
     }
 
     &.#{$block}--leave:not(.#{$block}--dragging):not(.#{$block}--settling) {
-      animation: $keyframes var(--motion-default) var(--motion-ease-in) reverse both;
+      animation: $keyframes var(--motion-fast) var(--motion-ease-in) reverse both;
     }
 
     // A pane the drag machinery owns plays no keyframes at all. The sheet's

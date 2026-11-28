@@ -84,7 +84,7 @@
     // swapping to `--leave` must change `animation-name` to force the browser to
     // start a fresh animation.
     &--enter {
-      animation: tls-image-preview-open var(--motion-instant) var(--motion-ease-out) both;
+      animation: tls-image-preview-open var(--motion-fast) var(--motion-ease-out) both;
     }
 
     &--leave {

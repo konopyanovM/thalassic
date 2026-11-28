@@ -13,6 +13,8 @@ export {
   titlecaseFirstWord,
 } from './abstract';
 export type { FormControlConfig, errorTrigger } from './abstract';
+export { settleCurve } from './abstract/drag-motion/settle-curve';
+export type { SettleCurve } from './abstract/drag-motion/drag-motion.types';
 export * from './features';
 export * from './providers';
 export * from './types';

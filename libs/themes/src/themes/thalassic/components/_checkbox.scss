@@ -57,8 +57,20 @@
 
     color: var(--tls-checkbox-checked-icon-color);
 
-    transition: scale var(--motion-default) var(--motion-ease-bounce),
-    opacity var(--motion-fast) var(--motion-ease-in-out);
+    // The tick fades with the box's fill, which is what says the box is
+    // checked, so the fade is essential. Its grow only decorates that, so it
+    // plays at the `full` level alone. It leaves on an accelerating curve: the
+    // spring it arrives on overshoots, and carried towards 0 it would pass
+    // through a negative scale and draw the tick mirrored.
+    @include mixins.motion(essential) {
+      transition: opacity var(--motion-fast) var(--motion-ease-in-out);
+    }
+
+    @include mixins.motion(full) {
+      transition:
+        opacity var(--motion-fast) var(--motion-ease-in-out),
+        scale var(--motion-fast) var(--motion-ease-in);
+    }
   }
 
   // Checked & Indeterminate
@@ -71,6 +83,12 @@
     .tls-checkbox-icon {
       opacity: 1;
       scale: 1;
+
+      @include mixins.motion(full) {
+        transition:
+          opacity var(--motion-fast) var(--motion-ease-in-out),
+          scale var(--motion-default) var(--motion-ease-spring);
+      }
     }
   }
 

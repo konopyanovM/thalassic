@@ -64,9 +64,17 @@
       border-radius: 50%;
       background-color: var(--tls-radio-button-circle-color);
 
-      transition:
-        scale var(--motion-fast) var(--motion-ease-in-out),
-        opacity var(--motion-default) var(--motion-ease-in-out);
+      // The dot's fade is what says the button is chosen, so it is essential;
+      // its grow only decorates that, at the `full` level alone.
+      @include mixins.motion(essential) {
+        transition: opacity var(--motion-default) var(--motion-ease-in-out);
+      }
+
+      @include mixins.motion(full) {
+        transition:
+          scale var(--motion-fast) var(--motion-ease-in-out),
+          opacity var(--motion-default) var(--motion-ease-in-out);
+      }
     }
   }
 

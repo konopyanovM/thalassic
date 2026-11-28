@@ -39,8 +39,11 @@
   // The backdrop's opacity is driven inline while a panel is dragged, so it
   // tracks the finger. This transition fades it with the panel's open and close,
   // and plays a released drag's settle on the panel's own spring; the drag
-  // suspends it inline so it never lags the finger.
-  @include mixins.settle-transition(opacity);
+  // suspends it inline so it never lags the finger. The overlay is disposed
+  // once the panel's exit ends, taking the backdrop with it whatever its
+  // opacity, so the fade is no slower than the briskest exit — a side panel's
+  // `--tls-drawer-leave-duration` — and is always over first.
+  @include mixins.settle-transition(opacity, var(--motion-fast));
 }
 
 .tls-drawer {
@@ -69,11 +72,11 @@
   --tls-drawer-grabber-length: var(--grabber-length);
   --tls-drawer-grabber-thickness: var(--grabber-thickness);
   --tls-drawer-grabber-inset: var(--grabber-inset);
-  // The slide's pace each way. The keyframes below read it, and so does the
-  // component for the slides and settles it runs itself, so a panel keeps one
-  // pace however it moves.
+  // The slide's pace each way, the exit a step faster than the entrance. The
+  // keyframes below read it, and so does the component for the slides and
+  // settles it runs itself, so a panel keeps one pace however it moves.
   --tls-drawer-enter-duration: var(--motion-default);
-  --tls-drawer-leave-duration: var(--motion-default);
+  --tls-drawer-leave-duration: var(--motion-fast);
 
   position: relative;
 
