@@ -31,6 +31,22 @@ export const SWIPE_DEFAULT_MIN_DISTANCE = 48;
 export const SWIPE_DEFAULT_MIN_VELOCITY = 0.4;
 
 /**
+ * Share of the distance to the next page a paging drag let go without a flick
+ * must have covered to step there. One number for every paged surface, so they
+ * all commit at the same point.
+ */
+export const PAGING_COMMIT_RATIO = 0.2;
+
+/** Release speed in px/ms at which a paging drag steps however short its travel. */
+export const PAGING_FLICK_VELOCITY = 0.4;
+
+/**
+ * Divisor damping paging-drag travel toward a side with no page behind it, so
+ * the end of the run stretches under the finger rather than following it.
+ */
+export const PAGING_EDGE_RESISTANCE = 4;
+
+/**
  * Fraction of a panel's extent a drag must cover for the release to dismiss
  * rather than snap back. A flick commits regardless of distance, so this only
  * governs slow drags, where releasing past the panel's midpoint would feel

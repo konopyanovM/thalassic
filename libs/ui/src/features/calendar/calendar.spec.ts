@@ -575,3 +575,197 @@ describe('Calendar week start', () => {
     expect(firstWeekday(fixture)).toBe('We');
   });
 });
+
+describe('Calendar paging drag', () => {
+  /** Resting grid height the drag measures; Sunday-start July 2026's six rows are 100px each. */
+  const GRID_HEIGHT = 600;
+
+  let component: Calendar;
+  let fixture: ComponentFixture<Calendar>;
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const queryGrid = () => element().querySelector('.tls-calendar-month-view__grid') as HTMLElement;
+  const queryTitle = () => (element().querySelector('.tls-calendar__title')?.textContent ?? '').trim();
+  const queryWeekCount = () => element().querySelectorAll('.tls-calendar-month-view__week').length;
+  const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+  /**
+   * jsdom ships no full PointerEvent implementation, so pointer events are built from
+   * MouseEvent with the pointer fields and a controllable timeStamp defined on the instance.
+   */
+  const createPointerEvent = (type: string, y: number, timeStamp: number): PointerEvent => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 100, clientY: y });
+    Object.defineProperties(event, {
+      pointerId: { value: 1 },
+      pointerType: { value: 'touch' },
+      isPrimary: { value: true },
+      timeStamp: { value: timeStamp },
+    });
+
+    return event as unknown as PointerEvent;
+  };
+
+  /** Presses a day and carries the finger past the slop, so the drag locks onto the grid. */
+  const press = (): void => {
+    const day = element().querySelector('.tls-calendar-month-view__day') as HTMLElement;
+    day.dispatchEvent(createPointerEvent('pointerdown', 300, 0));
+    document.dispatchEvent(createPointerEvent('pointermove', 280, 100));
+  };
+
+  /** Moves the pressed finger to `distance` px from where it went down. */
+  const move = (distance: number, timeStamp: number): void => {
+    document.dispatchEvent(createPointerEvent('pointermove', 300 + distance, timeStamp));
+  };
+
+  /** Lets go `distance` px from where the finger went down, then lets the glide settle. */
+  const release = async (distance: number, timeStamp: number): Promise<void> => {
+    document.dispatchEvent(createPointerEvent('pointerup', 300 + distance, timeStamp));
+    await fixture.whenStable();
+    await nextFrame();
+    await fixture.whenStable();
+  };
+
+  /** A whole slow drag: pressed, carried `distance` px and let go without a flick. */
+  const drag = async (distance: number): Promise<void> => {
+    press();
+    move(distance, 400);
+    await release(distance, 400);
+  };
+
+  beforeEach(async () => {
+    // jsdom throws NotFoundError from the pointer-capture methods because it tracks no active
+    // pointers; the gesture only needs them to exist.
+    Element.prototype.setPointerCapture = () => undefined;
+    Element.prototype.releasePointerCapture = () => undefined;
+    Element.prototype.hasPointerCapture = () => true;
+
+    await TestBed.configureTestingModule({ imports: [Calendar] }).compileComponents();
+
+    fixture = TestBed.createComponent(Calendar);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('activeDate', new Date(2026, 6, 20));
+    fixture.componentRef.setInput('swipeNavigation', true);
+    await fixture.whenStable();
+
+    // jsdom lays nothing out; the drag needs a resting grid height to move by.
+    queryGrid().getBoundingClientRect = () =>
+      ({ top: 0, bottom: GRID_HEIGHT, height: GRID_HEIGHT, left: 0, right: 700, width: 700 }) as DOMRect;
+  });
+
+  it('renders the neighbouring months and moves the grid with the finger', () => {
+    press();
+    move(-60, 200);
+
+    // June opens May 31 and August Jul 26, four rows either side of July's six.
+    expect(queryWeekCount()).toBe(14);
+    // At rest four rows down the widened grid, carried by the 40px travelled since the lock.
+    expect(queryGrid().style.translate).toBe('0 -440px');
+  });
+
+  it('pages forward once a drag up passes the commit point', async () => {
+    await drag(-120);
+
+    expect(queryTitle()).toBe('August 2026');
+    expect(queryWeekCount()).toBe(6);
+    expect(queryGrid().style.translate).toBe('');
+  });
+
+  it('pages back once a drag down passes the commit point', async () => {
+    await drag(120);
+
+    expect(queryTitle()).toBe('June 2026');
+  });
+
+  it('goes back to rest for a drag that falls short', async () => {
+    await drag(-60);
+
+    expect(queryTitle()).toBe('July 2026');
+    expect(queryWeekCount()).toBe(6);
+  });
+
+  it('pages on a short flick', async () => {
+    press();
+    move(-60, 130);
+    await release(-60, 130);
+
+    expect(queryTitle()).toBe('August 2026');
+  });
+
+  it('never carries the grid past the neighbouring month', () => {
+    press();
+    move(-900, 400);
+
+    expect(queryGrid().style.translate).toBe('0 -800px');
+  });
+
+  it('only stretches toward a month before minDate, and stays on release', async () => {
+    fixture.componentRef.setInput('minDate', new Date(2026, 6, 15));
+    await fixture.whenStable();
+
+    press();
+    move(100, 200);
+    // A quarter of the 120px travelled since the lock, below the resting row offset.
+    expect(queryGrid().style.translate).toBe('0 -370px');
+
+    // Flicked, even: there is no month to page back to.
+    move(160, 220);
+    await release(160, 220);
+
+    expect(queryTitle()).toBe('July 2026');
+    expect(component.activeDate().getMonth()).toBe(6);
+  });
+
+  it('settles nothing on a grid torn down mid-glide', async () => {
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.error);
+    window.addEventListener('error', onError);
+
+    press();
+    move(-120, 400);
+    document.dispatchEvent(createPointerEvent('pointerup', 180, 400));
+    // The month grid leaves with its glide still to settle on the next frame.
+    fixture.componentRef.setInput('view', 'week');
+    await fixture.whenStable();
+    await nextFrame();
+    await nextFrame();
+    window.removeEventListener('error', onError);
+
+    expect(errors).toEqual([]);
+  });
+
+  it('catches a glide back from the stretch where it stands', () => {
+    fixture.componentRef.setInput('minDate', new Date(2026, 6, 15));
+    fixture.detectChanges();
+
+    press();
+    move(100, 200);
+    document.dispatchEvent(createPointerEvent('pointerup', 400, 200));
+    // Grabbed again before the glide back has moved: still stretched by 30px.
+    const grid = queryGrid();
+    const computed = window.getComputedStyle(grid);
+    const realComputed = window.getComputedStyle.bind(window);
+    window.getComputedStyle = ((target: Element) =>
+      target === grid
+        ? ({ ...computed, getPropertyValue: () => '0px -370px', transitionDuration: '0.25s' } as CSSStyleDeclaration)
+        : realComputed(target)) as typeof window.getComputedStyle;
+    try {
+      press();
+      move(-20, 300);
+    } finally {
+      window.getComputedStyle = realComputed;
+    }
+
+    // The grid holds where the finger took it.
+    expect(grid.style.translate).toBe('0 -370px');
+  });
+
+  it('leaves the grid alone while paging is off', async () => {
+    fixture.componentRef.setInput('swipeNavigation', false);
+    await fixture.whenStable();
+
+    await drag(-200);
+
+    expect(queryTitle()).toBe('July 2026');
+    expect(queryWeekCount()).toBe(6);
+  });
+});

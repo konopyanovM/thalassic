@@ -25,13 +25,20 @@
     grid-template-columns: repeat(7, 1fr);
   }
 
+  // A weekday heading lines up with the day numbers beneath it, as every platform calendar sets
+  // its month: at the cell's end, inset by the cell's own padding, wherever the numbers sit at
+  // the end of their cells, and centred over them in the dense layout, which centres them.
   &__weekday {
-    padding-block: var(--spacing-2);
+    padding: var(--spacing-2);
 
     font-size: var(--font-label-medium-size);
     font-weight: var(--font-weight-medium);
-    text-align: center;
+    text-align: end;
     color: var(--color-on-surface-variant);
+
+    @include compact.compact {
+      text-align: center;
+    }
   }
 
   &__viewport {
@@ -64,10 +71,11 @@
       grid-auto-rows: minmax(var(--spacing-11), 1fr);
     }
 
-    // A month-navigation scroll in flight: rows pin to the resting height the component
-    // measured, so the widened window slides through a viewport of unchanged size; the slide
-    // itself is the transition of the translate the component drives. Declared after the
-    // dense layout's row sizing so the pin wins wherever both apply.
+    // A month-navigation scroll or paging drag in flight: rows pin to the resting height the
+    // component measured, so the widened window slides through a viewport of unchanged size;
+    // the slide itself is the transition of the translate the component drives (suppressed
+    // inline while a finger holds the grid). Declared after the dense layout's row sizing so
+    // the pin wins wherever both apply.
     &--scrolling {
       grid-auto-rows: var(--tls-calendar-scroll-row-height);
 
@@ -81,6 +89,16 @@
         @include mixins.motion(essential) {
           transition-duration: var(--motion-slow), var(--motion-slow);
         }
+      }
+    }
+
+    // A glide carrying on from a released paging drag already moves at the finger's pace and
+    // has at most part of a month left to cover, so it only decelerates into place: easing in
+    // would stall the grid the moment it is let go.
+    &--released {
+      @include mixins.motion(essential) {
+        transition-duration: var(--motion-default);
+        transition-timing-function: var(--motion-ease-out);
       }
     }
   }

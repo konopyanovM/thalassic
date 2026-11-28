@@ -25,6 +25,9 @@ import {
 } from '@angular/core';
 import {
   MotionService,
+  PAGING_COMMIT_RATIO,
+  PAGING_EDGE_RESISTANCE,
+  PAGING_FLICK_VELOCITY,
   PanDirective,
   PanEvent,
   resistPagingDrag,
@@ -39,9 +42,6 @@ import {
   CAROUSEL_DRAG_LOCK_RATIO,
   CAROUSEL_DRAG_PROPERTY,
   CAROUSEL_DRAG_START_SLOP,
-  CAROUSEL_EDGE_DRAG_RESISTANCE,
-  CAROUSEL_FLICK_VELOCITY,
-  CAROUSEL_SWIPE_THRESHOLD_RATIO,
 } from './carousel.constants';
 import { CAROUSEL_CONFIG } from './carousel.token';
 
@@ -340,8 +340,8 @@ export class Carousel {
       offset: this._resistedOffset(event.deltaX - this._lockDelta),
       velocity: event.velocityX,
       extent: this._viewport().nativeElement.getBoundingClientRect().width,
-      commitRatio: CAROUSEL_SWIPE_THRESHOLD_RATIO,
-      flickVelocity: CAROUSEL_FLICK_VELOCITY,
+      commitRatio: PAGING_COMMIT_RATIO,
+      flickVelocity: PAGING_FLICK_VELOCITY,
     });
 
     this._settleDrag();
@@ -409,7 +409,7 @@ export class Carousel {
     const forward = this._isRtl() ? offset > 0 : offset < 0;
     const open = forward ? this.canNext() : this.canPrevious();
 
-    return resistPagingDrag(offset, open, CAROUSEL_EDGE_DRAG_RESISTANCE);
+    return resistPagingDrag(offset, open, PAGING_EDGE_RESISTANCE);
   }
 
   private _applyDragOffset(offset: number): void {

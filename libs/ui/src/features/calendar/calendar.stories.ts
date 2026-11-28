@@ -87,7 +87,10 @@ type Story = StoryObj<Calendar>;
 
 export const Default: Story = {};
 
-/** Vertical touch swipe over the month grid pages it: up to the next month, down to the previous. */
+/**
+ * A vertical touch drag over the month grid pages it: the grid follows the finger, with the next
+ * month waiting below and the previous one above, and settles on whichever the release commits to.
+ */
 export const SwipeNavigation: Story = {
   args: { swipeNavigation: true },
 };

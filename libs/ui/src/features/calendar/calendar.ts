@@ -31,7 +31,6 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns';
-import { SwipeDirective, SwipeEvent } from '@thalassic/core';
 import {
   formatSkeleton,
   formatSkeletonRange,
@@ -56,7 +55,6 @@ import {
   DAYS_PER_WEEK,
   MONTH_TITLE_FORMAT,
   NO_PEEK_WEEKS,
-  SWIPE_POINTER_TYPES,
   WEEK_TITLE_OPTIONS,
 } from './calendar.constants';
 import { CALENDAR_CONFIG } from './calendar.token';
@@ -67,6 +65,7 @@ import {
   CalendarEvent,
   CalendarEventContext,
   CalendarHeaderContext,
+  calendarPageStep,
   CalendarPeekWeeks,
   CalendarRange,
   calendarView,
@@ -84,7 +83,6 @@ import { resolvePeekWeeks } from './resolve-peek-weeks';
     CalendarAgendaView,
     Icon,
     NgTemplateOutlet,
-    SwipeDirective,
   ],
   host: {
     class: 'tls-calendar',
@@ -148,8 +146,9 @@ export class Calendar {
    */
   public readonly fitHeight: InputSignal<boolean> = input<boolean>(false);
   /**
-   * Whether a vertical touch swipe over the month grid pages the calendar — up to the next
-   * month, down to the previous. Off by default: the gesture claims vertical pans from the
+   * Whether a vertical touch drag over the month grid pages the calendar: the grid follows the
+   * finger, with the next month waiting below and the previous one above, and settles on
+   * whichever the release commits to. Off by default: the gesture claims vertical pans from the
    * browser, so it belongs only on a grid that is not itself inside something it must scroll.
    */
   public readonly swipeNavigation: InputSignal<boolean> = input<boolean>(false);
@@ -201,8 +200,6 @@ export class Calendar {
   public readonly activeDate: ModelSignal<Date> = model<Date>(new Date());
 
   protected readonly labels: CalendarLabels = this._config.labels;
-
-  protected readonly swipePointerTypes = SWIPE_POINTER_TYPES;
 
   protected readonly eventTemplate =
     contentChild<TemplateRef<CalendarEventContext>>('eventTemplate');
@@ -388,10 +385,10 @@ export class Calendar {
     if (selected) this.view.set(selected);
   }
 
-  /** The grid follows the finger's push: swiping up reveals the next month waiting below. */
-  protected onSwipe(event: SwipeEvent): void {
-    if (event.direction === 'up') this.next();
-    if (event.direction === 'down') this.previous();
+  /** A paging drag over the month grid committed to the neighbouring month. */
+  protected onPage(step: calendarPageStep): void {
+    if (step === 1) this.next();
+    if (step === -1) this.previous();
   }
 
   // Private methods

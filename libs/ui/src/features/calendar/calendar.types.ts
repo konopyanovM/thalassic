@@ -2,6 +2,9 @@ import { color } from '../../types';
 
 export type calendarView = 'month' | 'week' | 'day' | 'agenda';
 
+/** One period of paging: `1` forward to the next, `-1` back to the previous. */
+export type calendarPageStep = -1 | 1;
+
 /**
  * Density of the calendar's layout. `'auto'` resolves from the calendar's own rendered width, so
  * a calendar in a narrow column is dense even on a wide screen; a boolean pins it either way.
