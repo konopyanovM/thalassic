@@ -587,6 +587,12 @@ describe('Calendar paging drag', () => {
   const queryGrid = () => element().querySelector('.tls-calendar-month-view__grid') as HTMLElement;
   const queryTitle = () => (element().querySelector('.tls-calendar__title')?.textContent ?? '').trim();
   const queryWeekCount = () => element().querySelectorAll('.tls-calendar-month-view__week').length;
+  /** The travel the grid is drawn at while a scroll or drag holds it. */
+  const queryOffset = () => queryGrid().style.getPropertyValue('--tls-calendar-grid-offset');
+  /** Whether the grid is widened and moved, by a finger or a settle. */
+  const isMoving = () =>
+    queryGrid().classList.contains('tls-calendar-month-view__grid--dragging') ||
+    queryGrid().classList.contains('tls-calendar-month-view__grid--settling');
   const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
   /**
@@ -659,7 +665,8 @@ describe('Calendar paging drag', () => {
     // June opens May 31 and August Jul 26, four rows either side of July's six.
     expect(queryWeekCount()).toBe(14);
     // At rest four rows down the widened grid, carried by the 40px travelled since the lock.
-    expect(queryGrid().style.translate).toBe('0 -440px');
+    expect(queryOffset()).toBe('-440px');
+    expect(queryGrid().classList).toContain('tls-calendar-month-view__grid--dragging');
   });
 
   it('pages forward once a drag up passes the commit point', async () => {
@@ -667,7 +674,7 @@ describe('Calendar paging drag', () => {
 
     expect(queryTitle()).toBe('August 2026');
     expect(queryWeekCount()).toBe(6);
-    expect(queryGrid().style.translate).toBe('');
+    expect(isMoving()).toBe(false);
   });
 
   it('pages back once a drag down passes the commit point', async () => {
@@ -695,7 +702,7 @@ describe('Calendar paging drag', () => {
     press();
     move(-900, 400);
 
-    expect(queryGrid().style.translate).toBe('0 -800px');
+    expect(queryOffset()).toBe('-800px');
   });
 
   it('only stretches toward a month before minDate, and stays on release', async () => {
@@ -705,7 +712,7 @@ describe('Calendar paging drag', () => {
     press();
     move(100, 200);
     // A quarter of the 120px travelled since the lock, below the resting row offset.
-    expect(queryGrid().style.translate).toBe('0 -370px');
+    expect(queryOffset()).toBe('-370px');
 
     // Flicked, even: there is no month to page back to.
     move(160, 220);
@@ -733,30 +740,39 @@ describe('Calendar paging drag', () => {
     expect(errors).toEqual([]);
   });
 
-  it('catches a glide back from the stretch where it stands', () => {
+  it('catches a settle back from the stretch where it is drawn', () => {
     fixture.componentRef.setInput('minDate', new Date(2026, 6, 15));
     fixture.detectChanges();
 
     press();
     move(100, 200);
     document.dispatchEvent(createPointerEvent('pointerup', 400, 200));
-    // Grabbed again before the glide back has moved: still stretched by 30px.
+    // Grabbed again before the settle back has moved: still drawn stretched by 30px.
+    // jsdom has neither a computed transform nor DOMMatrixReadOnly to read it.
     const grid = queryGrid();
-    const computed = window.getComputedStyle(grid);
     const realComputed = window.getComputedStyle.bind(window);
-    window.getComputedStyle = ((target: Element) =>
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(target =>
       target === grid
-        ? ({ ...computed, getPropertyValue: () => '0px -370px', transitionDuration: '0.25s' } as CSSStyleDeclaration)
-        : realComputed(target)) as typeof window.getComputedStyle;
+        ? ({ transform: 'matrix(1, 0, 0, 1, 0, -370)' } as CSSStyleDeclaration)
+        : realComputed(target),
+    );
+    vi.stubGlobal(
+      'DOMMatrixReadOnly',
+      class {
+        readonly m41 = 0;
+        readonly m42 = -370;
+      },
+    );
     try {
       press();
       move(-20, 300);
     } finally {
-      window.getComputedStyle = realComputed;
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
     }
 
     // The grid holds where the finger took it.
-    expect(grid.style.translate).toBe('0 -370px');
+    expect(queryOffset()).toBe('-370px');
   });
 
   it('leaves the grid alone while paging is off', async () => {

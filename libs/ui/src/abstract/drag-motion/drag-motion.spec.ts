@@ -2,7 +2,7 @@ import { ApplicationRef, Injector, Renderer2, RendererStyleFlags2 } from '@angul
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { settleCurve } from './settle-curve';
-import { SheetMotion } from './sheet-motion';
+import { DragMotion } from './drag-motion';
 
 function fakeRenderer(): Renderer2 {
   return {
@@ -11,11 +11,11 @@ function fakeRenderer(): Renderer2 {
   } as unknown as Renderer2;
 }
 
-describe('SheetMotion', () => {
+describe('DragMotion', () => {
   let renderer: Renderer2;
   let panel: HTMLElement;
   let backdrop: HTMLElement;
-  let motion: SheetMotion;
+  let motion: DragMotion;
 
   // The surfaces are empty elements that compare structurally equal, so a
   // write is matched to its element by identity rather than `toHaveBeenCalledWith`.
@@ -35,7 +35,7 @@ describe('SheetMotion', () => {
     renderer = fakeRenderer();
     panel = document.createElement('div');
     backdrop = document.createElement('div');
-    motion = new SheetMotion({
+    motion = new DragMotion({
       property: '--tls-test-drag',
       backdropOpacity: progress => 1 - progress,
       renderer,
@@ -247,6 +247,27 @@ describe('SheetMotion', () => {
     expect(done).not.toHaveBeenCalled();
     expect(wroteStyle(panel, '--tls-test-drag', '0px')).toBe(false);
     expect(motion.state()).toBe('idle');
+  });
+
+  it('hands the transitions back when a gesture is let go of without a settle', () => {
+    motion.begin({ panel, backdrop, extent: 200 });
+    motion.rest();
+
+    expect(removedStyle(panel, 'transition')).toBe(true);
+    expect(removedStyle(backdrop, 'transition')).toBe(true);
+  });
+
+  it('moves a surface with no scrim and no extent, reporting no extent', () => {
+    const bare = new DragMotion({
+      property: '--tls-test-drag',
+      renderer,
+      injector: TestBed.inject(Injector),
+    });
+    bare.begin({ panel, backdrop: null });
+    bare.follow(40);
+
+    expect(wroteStyle(panel, '--tls-test-drag', '40px', RendererStyleFlags2.DashCase)).toBe(true);
+    expect(bare.extent).toBe(0);
   });
 
   it('exposes the extent of the gesture in progress, and 0 outside one', () => {

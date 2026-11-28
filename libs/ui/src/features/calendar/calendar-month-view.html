@@ -12,6 +12,8 @@
     #grid
     class="tls-calendar-month-view__grid"
     [class.tls-calendar-month-view__grid--selectable]="selectedDate() !== null"
+    [class.tls-calendar-month-view__grid--dragging]="motion.state() === 'dragging'"
+    [class.tls-calendar-month-view__grid--settling]="motion.state() === 'settling'"
     rowWrap="nowrap"
     colWrap="nowrap"
     selectionMode="explicit"

@@ -80,14 +80,11 @@ export const AGENDA_DATE_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short',
 /** Pointers that may page the calendar with a swipe; with a mouse a drag means selection or a click. */
 export const SWIPE_POINTER_TYPES = ['touch', 'pen'];
 
-/**
- * Month-grid modifier for a navigation scroll or paging drag in flight: the rows pin to the
- * resting row height while the component drives the grid's translate.
- */
-export const MONTH_GRID_SCROLLING_CLASS = 'tls-calendar-month-view__grid--scrolling';
+/** Custom property the month grid's travel is written to while a scroll or paging drag moves it, in px. */
+export const MONTH_GRID_OFFSET_PROPERTY = '--tls-calendar-grid-offset';
 
-/** Month-grid modifier for a glide that carries on from a released paging drag. */
-export const MONTH_GRID_SCROLL_RELEASED_CLASS = 'tls-calendar-month-view__grid--released';
+/** Custom property the resting week-row height is pinned to while the grid is widened, in px. */
+export const MONTH_GRID_ROW_HEIGHT_PROPERTY = '--tls-calendar-scroll-row-height';
 
 /** Views that prefix an event chip with its start time; the month grid shows the title alone. */
 export const TIME_AWARE_VIEWS: calendarView[] = ['week', 'day', 'agenda'];

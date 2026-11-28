@@ -30,13 +30,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DRAG_DISMISS_POINTER_TYPES, PanDirective, PanEvent } from '@thalassic/core';
 import { whenAnimationsFinish } from '../../abstract/overlay';
-import {
-  resolveDetent,
-  rubberBand,
-  rubberBandOvershoot,
-  SheetMotion,
-  SheetMotionSurface,
-} from '../../abstract/sheet-motion';
+import { DragMotion, DragMotionSurface } from '../../abstract/drag-motion';
+import { resolveDetent, rubberBand, rubberBandOvershoot } from '../../abstract/sheet-motion';
 import { resolveDetentHeight } from './resolve-detent-height';
 import { SheetHeaderDirective } from './sheet-header.directive';
 import {
@@ -148,7 +143,7 @@ export class Sheet implements OnDestroy {
   /** Height in px of each detent, in `detents` order; empty until measured. */
   private readonly _heights = signal<readonly number[]>([]);
   /** Annotated because its own callback reads it back for the travel. */
-  private readonly _motion: SheetMotion = new SheetMotion({
+  private readonly _motion: DragMotion = new DragMotion({
     property: SHEET_OFFSET_PROPERTY,
     backdropOpacity: progress => this._backdropOpacityAt(progress * this._motion.extent),
     renderer: this._renderer,
@@ -497,7 +492,7 @@ export class Sheet implements OnDestroy {
     return heights[heights.length - 1] - heights[index];
   }
 
-  private _surface(): SheetMotionSurface {
+  private _surface(): DragMotionSurface {
     const heights = this._heights();
     return {
       panel: this._panel().nativeElement,

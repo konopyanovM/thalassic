@@ -3,8 +3,8 @@ import {
   SETTLE_REST_DISTANCE,
   SETTLE_SAMPLE_INTERVAL,
   SETTLE_SPRING_RESPONSE,
-} from './sheet-motion.constants';
-import { SettleCurve } from './sheet-motion.types';
+} from './drag-motion.constants';
+import { SettleCurve } from './drag-motion.types';
 
 /**
  * The travel of a critically damped spring over `distance` px, launched at

@@ -4,6 +4,15 @@
 @use 'lines';
 @use 'peek';
 
+// Travel of the month grid while a navigation scroll or a paging drag moves it, written by the
+// component on every frame of a drag. Registered as non-inheriting so those writes restyle the
+// grid alone rather than every day cell inside it.
+@property --tls-calendar-grid-offset {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 .tls-calendar-month-view {
   // Lane geometry shared by the cell height and the bar overlay. The day-number reservation
   // clears the cell's top padding plus today's circle, so bars never overlap the number.
@@ -47,8 +56,8 @@
     border: lines.outer();
     border-block-start: lines.weekdays();
 
-    // Clips the widened grid a month-navigation scroll slides through; the component holds
-    // the viewport at its resting height for the scroll's duration.
+    // Clips the widened grid a month-navigation scroll or paging drag slides through; the
+    // component holds the viewport at its resting height while the grid is widened.
     overflow: hidden;
   }
 
@@ -72,16 +81,20 @@
     }
 
     // A month-navigation scroll or paging drag in flight: rows pin to the resting height the
-    // component measured, so the widened window slides through a viewport of unchanged size;
-    // the slide itself is the transition of the translate the component drives (suppressed
-    // inline while a finger holds the grid). Declared after the dense layout's row sizing so
-    // the pin wins wherever both apply.
-    &--scrolling {
+    // component measured, so the widened window slides through a viewport of unchanged size,
+    // carried by the travel the component writes. Declared after the dense layout's row sizing
+    // so the pin wins wherever both apply.
+    &--dragging,
+    &--settling {
       grid-auto-rows: var(--tls-calendar-scroll-row-height);
 
-      @include mixins.motion(essential) {
-        transition: translate var(--motion-ease-in-out) var(--motion-slow);
-      }
+      transform: translateY(var(--tls-calendar-grid-offset));
+    }
+
+    // Only the settle animates, on the spring the component writes for it; the drag itself is
+    // direct manipulation, so it tracks the finger at every motion level.
+    &--settling {
+      @include mixins.settle-transition(transform);
 
       .tls-calendar-month-view__day {
         // Shared rows change month mid-scroll, so the outside dimming crossfades at the
@@ -89,16 +102,6 @@
         @include mixins.motion(essential) {
           transition-duration: var(--motion-slow), var(--motion-slow);
         }
-      }
-    }
-
-    // A glide carrying on from a released paging drag already moves at the finger's pace and
-    // has at most part of a month left to cover, so it only decelerates into place: easing in
-    // would stall the grid the moment it is let go.
-    &--released {
-      @include mixins.motion(essential) {
-        transition-duration: var(--motion-default);
-        transition-timing-function: var(--motion-ease-out);
       }
     }
   }
@@ -467,8 +470,8 @@
 
   // A grid fitted to its host's height: the weeks share whatever height the calendar is given,
   // each row only as tall as a day number and its "+N more" at the least, and the component
-  // shows per day only the bars that room holds. Rows pinned by a navigation scroll keep their
-  // pinned height, and the dense layout keeps its own touch-target floor.
+  // shows per day only the bars that room holds. Rows pinned while a scroll or drag moves the
+  // grid keep their pinned height, and the dense layout keeps its own touch-target floor.
   &--fit {
     min-height: 0;
 
@@ -480,7 +483,9 @@
       flex: 1;
     }
 
-    .tls-calendar-month-view__grid:not(.tls-calendar-month-view__grid--scrolling) {
+    .tls-calendar-month-view__grid:not(.tls-calendar-month-view__grid--dragging):not(
+        .tls-calendar-month-view__grid--settling
+      ) {
       height: 100%;
 
       grid-auto-rows: minmax(

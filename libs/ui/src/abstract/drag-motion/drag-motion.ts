@@ -1,8 +1,8 @@
 import { RendererStyleFlags2, signal } from '@angular/core';
 import { settleAfterRender } from '../overlay';
 import { settleCurve } from './settle-curve';
-import { SETTLE_DURATION_PROPERTY, SETTLE_EASING_PROPERTY } from './sheet-motion.constants';
-import { SheetMotionOptions, SheetMotionSurface, sheetMotionState } from './sheet-motion.types';
+import { SETTLE_DURATION_PROPERTY, SETTLE_EASING_PROPERTY } from './drag-motion.constants';
+import { DragMotionOptions, DragMotionSurface, dragMotionState } from './drag-motion.types';
 
 /**
  * Moves a dragged surface along one axis: writes its displacement to the
@@ -14,27 +14,29 @@ import { SheetMotionOptions, SheetMotionSurface, sheetMotionState } from './shee
  * range is legal, which release commits — and no pan events; the owning
  * component maps its gesture onto `begin`, `follow` and `settle`.
  */
-export class SheetMotion {
+export class DragMotion {
   // State
-  private readonly _state = signal<sheetMotionState>('idle');
+  private readonly _state = signal<dragMotionState>('idle');
   /** Bound to the surface's `--dragging` / `--settling` classes. */
   public readonly state = this._state.asReadonly();
-  private _surface: SheetMotionSurface | null = null;
+  private _surface: DragMotionSurface | null = null;
   /**
    * Incremented by begin and rest; a settle belongs to the gesture that started it.
    */
   private _gesture = 0;
 
-  constructor(private readonly _options: SheetMotionOptions) {}
+  constructor(private readonly _options: DragMotionOptions) {}
 
   // Public methods
   /** Travel in px of the gesture in progress, from rest to fully committed; 0 outside a gesture. */
   public get extent(): number {
-    return this._surface === null ? 0 : this._surface.extent;
+    if (this._surface === null) return 0;
+
+    return this._surface.extent ?? 0;
   }
 
   /** Takes hold of the surface for one gesture. */
-  public begin(surface: SheetMotionSurface): void {
+  public begin(surface: DragMotionSurface): void {
     this._gesture += 1;
     this._surface = surface;
     this._state.set('dragging');
@@ -108,7 +110,7 @@ export class SheetMotion {
    * `target` in one step, for a change asked by a click, a key or code rather
    * than a finger. Supersedes a running settle the way a `begin` does.
    */
-  public moveTo(surface: SheetMotionSurface, target: number, done: () => void): void {
+  public moveTo(surface: DragMotionSurface, target: number, done: () => void): void {
     this.begin(surface);
     this.settle(target, done);
   }
@@ -128,6 +130,8 @@ export class SheetMotion {
 
     for (const element of [surface.panel, surface.backdrop]) {
       if (element === null) continue;
+      // A gesture let go of without a settle still holds the suppression `begin` wrote.
+      this._options.renderer.removeStyle(element, 'transition');
       this._options.renderer.removeStyle(
         element,
         SETTLE_DURATION_PROPERTY,
@@ -149,7 +153,7 @@ export class SheetMotion {
    * from the other's target, and the browser's own retargeting of the running
    * transition covers the difference.
    */
-  private _writeCurve(surface: SheetMotionSurface, target: number, velocity: number): void {
+  private _writeCurve(surface: DragMotionSurface, target: number, velocity: number): void {
     const { property, renderer } = this._options;
     const written = Number.parseFloat(surface.panel.style.getPropertyValue(property));
     const from = Number.isNaN(written) ? target : written;
@@ -171,12 +175,13 @@ export class SheetMotion {
    * Only the backdrop's progress is clamped to the extent; the offset itself
    * is written unclamped.
    */
-  private _write(surface: SheetMotionSurface, offset: number): void {
+  private _write(surface: DragMotionSurface, offset: number): void {
     const { property, backdropOpacity, renderer } = this._options;
     renderer.setStyle(surface.panel, property, `${offset}px`, RendererStyleFlags2.DashCase);
 
-    if (surface.backdrop === null) return;
-    const progress = surface.extent > 0 ? Math.min(1, Math.max(0, offset / surface.extent)) : 0;
+    if (surface.backdrop === null || backdropOpacity === undefined) return;
+    const extent = surface.extent ?? 0;
+    const progress = extent > 0 ? Math.min(1, Math.max(0, offset / extent)) : 0;
     renderer.setStyle(surface.backdrop, 'opacity', `${backdropOpacity(progress)}`);
   }
 }

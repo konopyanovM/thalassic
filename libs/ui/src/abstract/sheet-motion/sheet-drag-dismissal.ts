@@ -1,7 +1,6 @@
 import { PanEvent } from '@thalassic/core';
+import { DragMotion, drawnTranslation } from '../drag-motion';
 import { decideCommit } from './decide-commit';
-import { drawnTranslation } from './drawn-translation';
-import { SheetMotion } from './sheet-motion';
 import { SheetDragDismissalOptions } from './sheet-drag-dismissal.types';
 
 /**
@@ -18,7 +17,7 @@ import { SheetDragDismissalOptions } from './sheet-drag-dismissal.types';
 export class SheetDragDismissal {
   // State
   /** The pane's motion, whose state the stylesheet's drag and settle classes follow. */
-  public readonly motion: SheetMotion;
+  public readonly motion: DragMotion;
 
   /** Set once a release commits to closing, so a late pan event cannot catch the leaving pane. */
   private _closing = false;
@@ -30,7 +29,7 @@ export class SheetDragDismissal {
   private _lead = 0;
 
   constructor(private readonly _options: SheetDragDismissalOptions) {
-    this.motion = new SheetMotion({
+    this.motion = new DragMotion({
       property: _options.property,
       // The scrim thins as the sheet leaves.
       backdropOpacity: progress => 1 - progress,

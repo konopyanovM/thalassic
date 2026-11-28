@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { settleCurve } from './settle-curve';
-import { SETTLE_MAX_DURATION } from './sheet-motion.constants';
+import { SETTLE_MAX_DURATION } from './drag-motion.constants';
 
 /** The easing's sampled progress values, in order. */
 function points(easing: string): number[] {

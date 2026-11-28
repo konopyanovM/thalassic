@@ -13,6 +13,7 @@ import {
   InputSignal,
   output,
   OutputEmitterRef,
+  Renderer2,
   signal,
   Signal,
   TemplateRef,
@@ -42,6 +43,7 @@ import {
   isSameDay,
   isSameMonth,
 } from 'date-fns';
+import { DragMotion, DragMotionSurface, drawnTranslation } from '../../abstract/drag-motion';
 import { LOCALE_CONFIG, localeFormatOptions } from '../../abstract/locale';
 import { NOW_REFRESH_INTERVAL_MS } from '../../constants';
 import { createDaySignal, createNowSignal, rotateWeekDays } from '../../utils';
@@ -57,8 +59,8 @@ import {
   DAY_NUMBER_FORMAT,
   DAYS_PER_WEEK,
   MAX_DAY_MARKERS,
-  MONTH_GRID_SCROLL_RELEASED_CLASS,
-  MONTH_GRID_SCROLLING_CLASS,
+  MONTH_GRID_OFFSET_PROPERTY,
+  MONTH_GRID_ROW_HEIGHT_PROPERTY,
   NO_PEEK_WEEKS,
   SWIPE_POINTER_TYPES,
 } from './calendar.constants';
@@ -174,6 +176,7 @@ export class CalendarMonthView {
   private readonly _changeDetectorRef = inject(ChangeDetectorRef);
   private readonly _injector = inject(Injector);
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _renderer = inject(Renderer2);
   private readonly _pan = inject(PanDirective);
 
   // Inputs
@@ -225,6 +228,16 @@ export class CalendarMonthView {
   public readonly page: OutputEmitterRef<calendarPageStep> = output<calendarPageStep>();
 
   // State
+  /**
+   * Moves the widened grid under a paging drag or a navigation scroll, and settles it on the
+   * spring a release or a navigation sends it on. The grid has no scrim, so nothing dims with it.
+   */
+  protected readonly motion = new DragMotion({
+    property: MONTH_GRID_OFFSET_PROPERTY,
+    renderer: this._renderer,
+    injector: this._injector,
+  });
+
   private readonly _dateOptions = localeFormatOptions(this._locale);
   /** Today, so the today highlight moves across midnight and the grid rebuilds only then. */
   private readonly _today = createDaySignal(createNowSignal(NOW_REFRESH_INTERVAL_MS));
@@ -243,14 +256,8 @@ export class CalendarMonthView {
    */
   private readonly _fittingLanes = signal<number | null>(null);
 
-  /** Settles the scroll or glide in flight at once, so a follow-up navigation starts from rest. */
-  private _finalizeScroll: (() => void) | null = null;
-
   /** The paging drag in progress; null while no finger holds the grid. */
   private _drag: MonthDrag | null = null;
-
-  /** The grid's translate along the block axis while widened, in px. */
-  private _translate = 0;
 
   /**
    * Month a committed paging drag is gliding to, so its arrival as `activeDate` is recognised
@@ -423,50 +430,42 @@ export class CalendarMonthView {
   // Private methods
   /**
    * Slides the grid from `from`'s window to `to`'s: the union of both windows renders at once,
-   * pinned to the resting row height, and a translate transition carries it from the outgoing
-   * offset to the incoming one. Rows the windows share keep their DOM identity, so their cells
-   * cross-fade out of the outside dimming in place rather than being rebuilt.
+   * pinned to the resting row height, and the grid settles from the outgoing offset to the
+   * incoming one. Rows the windows share keep their DOM identity, so their cells cross-fade
+   * out of the outside dimming in place rather than being rebuilt.
    */
   private _scrollBetween(from: Date, to: Date): void {
-    // A paging drag that committed to this month is already gliding the grid there.
+    // A paging drag that committed to this month is already settling the grid there.
     const pageTarget = this._pageTarget;
     this._pageTarget = null;
     if (pageTarget && isSameMonth(pageTarget, to)) return;
 
     // A navigation while a finger holds the grid (a second pointer on a header control) lets
     // go of the drag; the pan's remaining moves then find no drag to steer.
-    if (this._drag) {
-      this._drag = null;
-      this._collapse();
-    }
+    this._drag = null;
 
     const plan = buildMonthScrollPlan(from, to, this.weekStartsOn(), this.peekWeeks());
+    // Settled at once whether or not this navigation scrolls, so the grid is measured at rest
+    // and a far jump is never left showing the window of the scroll before it.
+    if (this._widenedWindow()) this._collapse();
     if (!plan) return;
-
-    // A navigation mid-scroll settles the previous scroll first, so the grid is measured at rest.
-    if (this._finalizeScroll) this._finalizeScroll();
 
     const rowHeight = this._measureRowHeight();
     if (rowHeight === null) return;
 
-    this._widen({ start: plan.unionStart, weekCount: plan.weekCount }, rowHeight);
-    this._translateGrid(-plan.fromRow * rowHeight);
-
-    // Until the glide starts, a further navigation settles the widened grid straight back.
-    const pending = (): void => {
-      if (this._finalizeScroll !== pending) return;
-      this._finalizeScroll = null;
-      this._collapse();
-    };
-    this._finalizeScroll = pending;
+    const window: MonthWindow = { start: plan.unionStart, weekCount: plan.weekCount };
+    this._widen(window, rowHeight);
+    this.motion.begin(this._surface());
+    this.motion.follow(-plan.fromRow * rowHeight);
 
     afterNextRender(
       () => {
-        // The union rows are in the DOM at the outgoing offset; give them a painted frame,
-        // then let the offset change animate.
+        // The union rows are in the DOM at the outgoing offset; give them a painted frame, or
+        // the settle would start from the resting grid rather than from that offset.
         requestAnimationFrame(() => {
-          if (this._finalizeScroll !== pending) return;
-          this._glideTo(-plan.toRow * rowHeight, false);
+          // A later navigation or drag has taken the grid since.
+          if (this._widenedWindow() !== window) return;
+          this.motion.settle(-plan.toRow * rowHeight, () => this._collapse());
         });
       },
       { injector: this._injector },
@@ -475,8 +474,8 @@ export class CalendarMonthView {
 
   /**
    * Takes the grid under the finger: the neighbouring months render either side of the active
-   * one, so the drag reveals whichever it heads toward. A grid still gliding or scrolling is
-   * caught where it stands rather than snapped to its destination first.
+   * one, so the drag reveals whichever it heads toward. A grid still settling or scrolling is
+   * caught where it is drawn rather than snapped to its destination first.
    */
   private _onDragStart(event: PanEvent): void {
     const caught = this._catchMotion();
@@ -500,9 +499,10 @@ export class CalendarMonthView {
     const drag: MonthDrag = { plan, rowHeight, origin, lockDelta: event.deltaY };
     this._drag = drag;
     this._widen(plan.window, rowHeight);
-    this._translateGrid(this._dragTranslate(drag, event.deltaY));
-    // The widened rows must be in the DOM before the shifted grid paints, or the frame between
-    // would show the resting rows moved off their place.
+    this.motion.begin(this._surface());
+    this.motion.follow(this._dragTranslate(drag, event.deltaY));
+    // The widened rows and the class that hands the transform to the drag must be in the DOM
+    // before the shifted grid paints, or the frame between would show the resting rows moved.
     this._changeDetectorRef.detectChanges();
   }
 
@@ -511,12 +511,13 @@ export class CalendarMonthView {
    * moved by a direct style write rather than through a binding.
    */
   private _onDragMove(event: PanEvent): void {
-    if (this._drag) this._translateGrid(this._dragTranslate(this._drag, event.deltaY));
+    if (this._drag) this.motion.follow(this._dragTranslate(this._drag, event.deltaY));
   }
 
   /**
-   * Lets the grid go: a release past the commit point, or a flick, glides on to the month it
-   * was heading for and asks to page there; anything else glides back to rest.
+   * Lets the grid go: a release past the commit point, or a flick, settles on the month it was
+   * heading for and asks to page there; anything else settles back to rest. Either way the
+   * settle carries on at the pace the grid was moving.
    */
   private _onDragEnd(event: PanEvent): void {
     const drag = this._drag;
@@ -546,20 +547,24 @@ export class CalendarMonthView {
       targetRow = 0;
     }
 
-    this._glideTo(-targetRow * rowHeight, true);
+    this.motion.settle(
+      -targetRow * rowHeight,
+      () => this._collapse(),
+      this._gridVelocity(drag, event.deltaY, event.velocityY),
+    );
     if (step === null) return;
 
     this._pageTarget = addMonths(this.activeDate(), step);
     this.page.emit(step);
   }
 
-  /** The platform took the pointer back mid-drag; the grid returns to rest. */
+  /** The platform took the pointer back mid-drag; the grid settles back to rest. */
   private _onDragCancel(): void {
     const drag = this._drag;
     if (!drag) return;
     this._drag = null;
 
-    this._glideTo(-drag.plan.previousRows * drag.rowHeight, true);
+    this.motion.settle(-drag.plan.previousRows * drag.rowHeight, () => this._collapse());
   }
 
   /**
@@ -589,6 +594,20 @@ export class CalendarMonthView {
     return -drag.plan.previousRows * drag.rowHeight + this._dragOffset(drag, deltaY);
   }
 
+  /**
+   * The grid's own speed in px/ms while the finger moves at `velocity`, which the settle
+   * launches from: as fast as the finger where the grid follows it, damped where the drag only
+   * stretches, and still where the drag holds it at the end of its window.
+   */
+  private _gridVelocity(drag: MonthDrag, deltaY: number, velocity: number): number {
+    const { plan, rowHeight } = drag;
+    const offset = this._dragOffset(drag, deltaY);
+    if (offset === -plan.nextRows * rowHeight || offset === plan.previousRows * rowHeight) return 0;
+
+    const stretched = drag.origin + deltaY - drag.lockDelta > 0 && !this.canPageBack();
+    return stretched ? velocity / PAGING_EDGE_RESISTANCE : velocity;
+  }
+
   /** One resting week row's height in px, or null where nothing is laid out to measure. */
   private _measureRowHeight(): number | null {
     const restingHeight = this._grid().nativeElement.getBoundingClientRect().height;
@@ -601,11 +620,8 @@ export class CalendarMonthView {
   /**
    * Renders `window` in place of the resting grid with its rows pinned to `rowHeight`. The
    * viewport wraps the resting grid, so its own height (grid plus its border) is held while
-   * the widened grid overflows it.
-   *
-   * Style writes go to the element directly: the widened render and its offset must paint
-   * together, and so must the collapse and its reset — frame boundaries a template binding
-   * cannot express.
+   * the widened grid overflows it. Written to the elements directly, so they apply in the same
+   * task as the widened render rather than a render pass later.
    */
   private _widen(window: MonthWindow, rowHeight: number): void {
     const grid = this._grid().nativeElement;
@@ -613,85 +629,33 @@ export class CalendarMonthView {
     if (viewport) viewport.style.height = `${viewport.getBoundingClientRect().height}px`;
 
     this._widenedWindow.set(window);
-    grid.classList.add(MONTH_GRID_SCROLLING_CLASS);
-    grid.style.setProperty('--tls-calendar-scroll-row-height', `${rowHeight}px`);
+    grid.style.setProperty(MONTH_GRID_ROW_HEIGHT_PROPERTY, `${rowHeight}px`);
+  }
+
+  /** The grid as the motion moves it: no scrim, and a release paging decides for itself. */
+  private _surface(): DragMotionSurface {
+    return { panel: this._grid().nativeElement, backdrop: null };
   }
 
   /**
-   * Moves the widened grid to `translate` px at once. The measurements before a jump flushed
-   * a style pass holding the previous translate, so without the inline suppression the
-   * browser would read the jump as a change to animate.
-   */
-  private _translateGrid(translate: number): void {
-    const grid = this._grid().nativeElement;
-    grid.style.transition = 'none';
-    grid.style.translate = `0 ${translate}px`;
-    this._translate = translate;
-  }
-
-  /**
-   * Carries the widened grid to `translate` px with the scroll transition, then collapses it
-   * to the resting render. A glide that continues a released drag decelerates into place: it
-   * starts at the finger's own pace rather than from rest.
-   */
-  private _glideTo(translate: number, released: boolean): void {
-    const grid = this._grid().nativeElement;
-
-    const finalize = (): void => {
-      if (this._finalizeScroll !== finalize) return;
-      this._finalizeScroll = null;
-      grid.removeEventListener('transitionend', onTransitionEnd);
-      this._collapse();
-    };
-    this._finalizeScroll = finalize;
-
-    // Already in place — a release where the drag began — there is no change to transition.
-    if (Math.abs(translate - this._translate) < 1) {
-      finalize();
-      return;
-    }
-
-    const onTransitionEnd = (event: TransitionEvent): void => {
-      if (event.target === grid && event.propertyName === 'translate') finalize();
-    };
-    grid.addEventListener('transitionend', onTransitionEnd);
-
-    grid.classList.toggle(MONTH_GRID_SCROLL_RELEASED_CLASS, released);
-    grid.style.transition = '';
-    grid.style.translate = `0 ${translate}px`;
-    this._translate = translate;
-
-    // With motion disabled the transition never runs, so no `transitionend` would ever
-    // settle the glide — resolve it as an instant swap instead.
-    requestAnimationFrame(() => {
-      if (this._finalizeScroll !== finalize) return;
-      if (!parseFloat(getComputedStyle(grid).transitionDuration)) finalize();
-    });
-  }
-
-  /**
-   * Stops a glide or scroll in flight and settles the grid at rest, reporting where the moving
-   * grid stood so a drag can take it from there; null when the grid was already at rest.
+   * Settles the widened grid at rest at once, reporting where it was drawn so a drag can take
+   * it from there; null when the grid was already at rest.
    */
   private _catchMotion(): MonthGridPosition | null {
     const window = this._widenedWindow();
-    if (!this._finalizeScroll || !window) return null;
+    if (window === null) return null;
 
-    // The computed translate is the transition's current frame, not its destination. It
-    // serializes as `none`, `<x>` or `<x> <y>`; a missing `y` is zero.
-    const [, y] = getComputedStyle(this._grid().nativeElement)
-      .getPropertyValue('translate')
-      .split(' ');
-    const translate = y ? parseFloat(y) : 0;
-    this._finalizeScroll();
+    // Read before the collapse: a grid mid-settle is drawn at its running value, not its target.
+    const { y } = drawnTranslation(this._grid().nativeElement);
+    this._collapse();
 
-    return { windowStart: window.start, translate };
+    return { windowStart: window.start, translate: y };
   }
 
   /**
-   * Collapses to the resting render and clears the motion styles within one task, so the
-   * resting rows and the reset translate paint together, pixel-identical to the motion's
-   * final frame.
+   * Collapses to the resting render and lets go of the grid within one task, so the resting
+   * rows and the untranslated grid paint together, pixel-identical to the motion's last frame.
+   * Letting go supersedes a settle still running, which then never reports.
    */
   private _collapse(): void {
     const grid = this._grid().nativeElement;
@@ -699,14 +663,11 @@ export class CalendarMonthView {
 
     // A page the consumer never followed leaves nothing to arrive.
     this._pageTarget = null;
+    this.motion.rest();
     this._widenedWindow.set(null);
     this._changeDetectorRef.detectChanges();
-    grid.classList.remove(MONTH_GRID_SCROLLING_CLASS, MONTH_GRID_SCROLL_RELEASED_CLASS);
-    grid.style.transition = '';
-    grid.style.translate = '';
-    grid.style.removeProperty('--tls-calendar-scroll-row-height');
+    grid.style.removeProperty(MONTH_GRID_ROW_HEIGHT_PROPERTY);
     if (viewport) viewport.style.height = '';
-    this._translate = 0;
   }
 
   /**

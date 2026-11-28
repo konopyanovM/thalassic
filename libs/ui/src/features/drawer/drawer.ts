@@ -13,7 +13,8 @@ import {
 } from '@angular/core';
 import { MOTION_ATTRIBUTE, PanDirective, PanEvent } from '@thalassic/core';
 import { afterLeaveAnimation, fadeOutBackdrop, whenAnimationsFinish } from '../../abstract/overlay';
-import { decideCommit, drawnTranslation, SheetMotion } from '../../abstract/sheet-motion';
+import { DragMotion, drawnTranslation } from '../../abstract/drag-motion';
+import { decideCommit } from '../../abstract/sheet-motion';
 import { Icon } from '../icon';
 import { DrawerPanelConfig } from './drawer.config';
 import { DRAWER_NAMED_SIZES } from './drawer.constants';
@@ -98,7 +99,7 @@ export class Drawer extends CdkDialogContainer {
    * The dismissal drag: the finger's hold on the panel, its travel toward the
    * pinned edge and the settle after release. The scrim thins as the panel leaves.
    */
-  private readonly _motion = new SheetMotion({
+  private readonly _motion = new DragMotion({
     property: '--tls-drawer-drag',
     backdropOpacity: progress => 1 - progress,
     renderer: this._dragRenderer,
