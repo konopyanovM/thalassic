@@ -1,0 +1,19 @@
+@use '../mixins' as mixins;
+
+// An image waiting for its picture draws the skeleton's fill as its own
+// background, which the picture covers once it paints; the image's own size,
+// shape and radius frame it. The element type outranks a class a consumer
+// styles the image by, even one scoped by an attribute as encapsulated
+// component styles are, so a background given to the image for a picture
+// that fails to load does not cover the placeholder meanwhile.
+img.tls-image-skeleton.tls-image-skeleton--loading {
+  @include mixins.skeleton-still;
+
+  // Hides the alternative text a browser may write into the box while the
+  // picture is on its way, which would read as a failed image over the fill.
+  color: transparent;
+
+  &:not(.tls-image-skeleton--no-animate) {
+    @include mixins.skeleton-sweep;
+  }
+}
