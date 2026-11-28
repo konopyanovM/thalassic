@@ -1,6 +1,10 @@
 import { Overlay } from '@angular/cdk/overlay';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Button } from '../button';
+import { BUTTON_CONFIG } from '../button/button.token';
+import { Toast } from './toast';
 import { ToastService } from './toast.service';
 import { DEFAULT_TOAST_CONFIG } from './toast.config';
 import { TOAST_CONFIG } from './toast.token';
@@ -149,5 +153,31 @@ describe('ToastService', () => {
       vi.advanceTimersByTime(1);
       expect(service.toasts().length).toBe(0);
     });
+  });
+});
+
+describe('Toast', () => {
+  /** Renders a toast with the given inputs and returns its fixture. */
+  function render(inputs: Record<string, unknown>) {
+    const fixture = TestBed.createComponent(Toast);
+    for (const [name, value] of Object.entries({ message: 'Saved', color: 'danger', ...inputs })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('renders the action in the default button colour, not the toast colour', () => {
+    const fixture = render({ action: { label: 'Undo', handler: () => undefined } });
+    const action = fixture.debugElement.query(By.directive(Button)).componentInstance as Button;
+
+    expect(action.color()).not.toBe('danger');
+    expect(action.color()).toBe(TestBed.inject(BUTTON_CONFIG).color);
+  });
+
+  it('renders no progress bar when showProgress is false', () => {
+    const fixture = render({ duration: 5000, showProgress: false });
+
+    expect(fixture.nativeElement.querySelector('.tls-toast__progress')).toBeNull();
   });
 });

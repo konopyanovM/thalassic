@@ -10,6 +10,18 @@
   }
 }
 
+// Travels in from `--tls-toast-arrive-offset`, which each anchor points away
+// from the viewport edge the stack sits on.
+@keyframes tls-toast-arrive {
+  from {
+    translate: 0 var(--tls-toast-arrive-offset, 0);
+  }
+
+  to {
+    translate: 0 0;
+  }
+}
+
 // Shrinks by `scale` rather than `width`, so the countdown runs on the
 // compositor instead of laying the bar out again on every frame.
 @keyframes tls-toast-progress {
@@ -44,8 +56,16 @@
     inset-block-start: var(--tls-toast-region-inset);
   }
 
+  // `--tls-toast-region-inset-block-end` is deliberately never declared here,
+  // so an app can set it on an ancestor (the document root, since the stack
+  // renders in an overlay) to lift the stack clear of its own bottom chrome.
+  // Unset, the stack keeps the plain inset above the device's bottom safe area,
+  // where a home indicator would otherwise sit over it.
   &--bottom {
-    inset-block-end: var(--tls-toast-region-inset);
+    inset-block-end: var(
+      --tls-toast-region-inset-block-end,
+      calc(var(--tls-toast-region-inset) + env(safe-area-inset-bottom))
+    );
   }
 
   &--start {
@@ -66,12 +86,16 @@
   // offsets them with transforms. The scale origin sits on that same edge so the
   // pile shrinks toward the anchor.
   &--top .tls-toast {
+    --tls-toast-arrive-offset: calc(var(--spacing-2) * -1);
+
     inset-block-start: 0;
 
     transform-origin: top center;
   }
 
   &--bottom .tls-toast {
+    --tls-toast-arrive-offset: var(--spacing-2);
+
     inset-block-end: 0;
 
     transform-origin: bottom center;
@@ -79,6 +103,11 @@
 }
 
 .tls-toast {
+  --tls-toast-background-color: var(--surface-overlay);
+  --tls-toast-color: var(--color-on-surface);
+  --tls-toast-border-color: var(--color-outline-variant);
+  --tls-toast-icon-size: 20px;
+
   position: absolute;
   inset-inline: 0;
 
@@ -94,53 +123,100 @@
     }
   }
 
+  // The short travel from the anchored edge tells where a toast came from, which
+  // is expressive rather than needed to follow it, so reduced motion keeps only
+  // the fade. It runs on `translate`, which composes with the `transform` the
+  // outlet stacks the toast with instead of overwriting it.
+  @include mixins.motion(full) {
+    &--enter {
+      animation:
+        tls-toast-fade var(--motion-default) var(--motion-ease-out) both,
+        tls-toast-arrive var(--motion-default) var(--motion-ease-out) both;
+    }
+  }
+
+  // The glyph and the close button are pinned to the surface's corners, so only
+  // the message and the action share the row: an action that would squeeze the
+  // message below its one-line width wraps beneath it instead, end-aligned, as
+  // a snackbar with a long message does.
   &__surface {
+    --tls-toast-first-line-center: calc(
+      var(--spacing-1) + var(--spacing-3) + var(--font-body-small-line-height) / 2
+    );
+
     position: relative;
 
-    padding: var(--spacing-3) var(--spacing-4);
+    padding-block: var(--spacing-1);
+    padding-inline: var(--spacing-4);
 
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    gap: var(--spacing-3);
+    column-gap: var(--spacing-3);
 
-    border-radius: var(--radius-md);
+    border: 1px solid var(--tls-toast-border-color);
+    border-radius: var(--radius-lg);
 
+    // The continuous curve needs a larger radius than the circular fallback to
+    // read with the same visual weight, as on every other floating panel.
     @include mixins.squircle {
-      border-radius: var(--radius-xl);
+      border-radius: var(--radius-2xl);
 
       corner-shape: var(--corner-shape-squircle);
     }
 
     background-color: var(--tls-toast-background-color);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--overlay-shadow);
     opacity: var(--tls-toast-depth-opacity, 1);
 
     color: var(--tls-toast-color);
+
+    &:has(> .tls-toast__icon) {
+      padding-inline-start: calc(var(--spacing-4) + var(--tls-toast-icon-size) + var(--spacing-3));
+    }
+
+    // Leaves a gap before the close button as wide as the two touch targets
+    // overflow into it together, so a tap beside the action never lands on close.
+    &:has(> .tls-toast__close) {
+      padding-inline-end: calc(var(--control-height-sm) + var(--spacing-1) + var(--spacing-2));
+    }
 
     @include mixins.motion(essential) {
       transition: opacity var(--motion-default) var(--motion-ease-out);
     }
   }
 
+  // Centred on the first line of text, so a message that wraps grows downward
+  // and leaves the glyph in place.
   &__icon {
-    width: 16px;
-    height: 16px;
+    position: absolute;
+    inset-block-start: calc(var(--tls-toast-first-line-center) - var(--tls-toast-icon-size) / 2);
+    inset-inline-start: var(--spacing-4);
 
-    flex-shrink: 0;
+    width: var(--tls-toast-icon-size);
+    height: var(--tls-toast-icon-size);
 
     display: flex;
 
-    color: var(--tls-toast-icon-color);
+    // Compound, so it outranks the icon's own `color: inherit` whatever order
+    // the two stylesheets load in.
+    &.tls-icon {
+      color: var(--tls-toast-icon-color);
+    }
   }
 
+  // Its basis is the message's one-line width, so the action wraps below only
+  // when the message would not fit beside it unbroken.
   &__body {
     min-width: 0;
+
+    padding-block: var(--spacing-3);
 
     display: flex;
     flex-direction: column;
     gap: var(--spacing-1);
 
-    flex: 1;
+    flex: 1 1 auto;
   }
 
   &__title {
@@ -159,40 +235,65 @@
     overflow-wrap: anywhere;
   }
 
-  &__action {
-    flex-shrink: 0;
+  // Under a title the message is the supporting line, one step quieter.
+  &__title + &__message {
+    color: var(--color-on-surface-variant);
+  }
 
-    margin-inline-start: calc(var(--spacing-2) * -1);
+  // Beside the message it centres on the first line of text; wrapped below it,
+  // the auto margin keeps it at the end, under the close button.
+  &__action {
+    margin-block-start: calc(
+      var(--tls-toast-first-line-center) - var(--spacing-1) - var(--control-height-sm) / 2
+    );
+    margin-inline-start: auto;
+
+    flex-shrink: 0;
   }
 
   &__close {
-    flex-shrink: 0;
+    position: absolute;
+    inset-block-start: calc(var(--tls-toast-first-line-center) - var(--control-height-sm) / 2);
+    inset-inline-end: var(--spacing-1);
 
-    @include mixins.close-button;
+    @include mixins.close-button(var(--control-height-sm));
+
+    border-radius: 50%;
+
+    color: var(--color-on-surface-variant);
+
+    @include mixins.touch-target(var(--control-height-sm));
+
+    // Restates the mixin's hover wash fade alongside the fade every child of the
+    // surface takes in the pile, since one `transition` replaces the other.
+    @include mixins.motion(essential) {
+      transition:
+        background-color var(--motion-fast) var(--motion-ease-in-out),
+        opacity var(--motion-default) var(--motion-ease-out);
+    }
   }
 
   &__close-icon {
-    @include mixins.close-button-icon;
+    @include mixins.close-button-icon(16px);
   }
 
-  // Countdown bar hugging the surface's block-end edge; it shrinks from full to
-  // empty over the auto-dismiss delay, toward its inline-start edge. Only rendered under motion (the
-  // mixin hides it at the `none` level, so no misleading static bar is shown).
+  // Countdown hairline on the surface's block-end edge, below a wrapped action's
+  // box and inset from the curved corners so they never clip it; it shrinks from full to empty over the auto-dismiss
+  // delay, toward its inline-start edge. Only rendered under motion (the mixin
+  // hides it at the `none` level, so no misleading static bar is shown).
   &__progress {
     position: absolute;
     inset-block-end: 0;
-    inset-inline-start: 0;
+    inset-inline: var(--spacing-4);
 
-    width: 100%;
-    height: 3px;
+    height: 2px;
 
     display: none;
 
-    border-end-start-radius: var(--radius-md);
-    border-end-end-radius: var(--radius-md);
+    border-radius: 1px;
 
-    background-color: var(--tls-toast-icon-color);
-    opacity: 0.9;
+    background-color: var(--color-on-surface-variant);
+    opacity: 0.5;
 
     // `transform-origin` has no logical keywords, so the edge it shrinks
     // toward is flipped for RTL by hand.
@@ -216,5 +317,22 @@
     @include mixins.motion(essential) {
       animation-play-state: paused;
     }
+  }
+
+  // Behind the front toast in the collapsed pile only the card's edge shows, so
+  // its contents fade out rather than read through below a shorter front toast,
+  // and fade back as the pile opens into a list. They stop taking taps there
+  // too: a close button or an action left live under the front toast could
+  // dismiss or act on a toast nobody can read.
+  &__surface > :not(.tls-toast__close) {
+    @include mixins.motion(essential) {
+      transition: opacity var(--motion-default) var(--motion-ease-out);
+    }
+  }
+
+  &--behind &__surface > * {
+    opacity: 0;
+
+    pointer-events: none;
   }
 }

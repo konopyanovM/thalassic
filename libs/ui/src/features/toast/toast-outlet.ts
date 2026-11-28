@@ -8,6 +8,7 @@ import {
   signal,
   viewChildren,
 } from '@angular/core';
+import { ViewportService } from '@thalassic/core';
 import {
   TOAST_BASE_Z_INDEX,
   TOAST_COLLAPSED_MIN_SCALE,
@@ -18,12 +19,19 @@ import {
 } from './toast.constants';
 import { ToastService, ToastState } from './toast.service';
 import { Toast } from './toast';
+import { toastPosition } from './toast.types';
 
 interface ToastLayout {
   transform: string;
   /** Depth fade applied to the toast surface; deep toasts in the collapsed pile fade out. */
   depthOpacity: string;
   zIndex: string;
+  /**
+   * Whether the toast sits behind the front one in the collapsed pile, where
+   * only its edge shows: its contents would read through as stray lines below
+   * the front toast wherever the two differ in height.
+   */
+  behind: boolean;
 }
 
 /**
@@ -52,6 +60,11 @@ export class ToastOutlet {
   private readonly _service = inject(ToastService);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  /**
+   * Optional: only apps that call `provideViewport()` register it, and without
+   * it the stack keeps the configured `position` at every width.
+   */
+  private readonly _viewportService = inject(ViewportService, { optional: true });
 
   // State
   protected readonly toasts = this._service.toasts;
@@ -72,7 +85,16 @@ export class ToastOutlet {
     typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this._measure());
 
   // Computed
-  protected readonly position = computed(() => this._service.config.position);
+  /**
+   * The corner the stack is anchored to: `compactPosition` while the viewport
+   * sits at or below `compactBelow`, `position` otherwise.
+   */
+  protected readonly position = computed<toastPosition>(() => {
+    const { position, compactPosition, compactBelow } = this._service.config;
+    if (compactPosition === null || compactBelow === null || !this._viewportService) return position;
+
+    return this._viewportService.isBelow(compactBelow)() ? compactPosition : position;
+  });
 
   protected readonly regionLabel = computed(() => this._service.config.regionLabel);
 
@@ -133,7 +155,12 @@ export class ToastOutlet {
         for (let ahead = 0; ahead < frontIndex; ahead++) {
           offset += (heights[ahead] ?? 0) + TOAST_EXPANDED_GAP;
         }
-        return { transform: `translateY(${sign * offset}px)`, depthOpacity: '1', zIndex };
+        return {
+          transform: `translateY(${sign * offset}px)`,
+          depthOpacity: '1',
+          zIndex,
+          behind: false,
+        };
       }
 
       const depth = Math.min(frontIndex, TOAST_COLLAPSED_VISIBLE_DEPTH);
@@ -141,7 +168,12 @@ export class ToastOutlet {
       const scale = Math.max(1 - depth * TOAST_COLLAPSED_SCALE_STEP, TOAST_COLLAPSED_MIN_SCALE);
       const depthOpacity = frontIndex > TOAST_COLLAPSED_VISIBLE_DEPTH ? '0' : '1';
 
-      return { transform: `translateY(${translate}px) scale(${scale})`, depthOpacity, zIndex };
+      return {
+        transform: `translateY(${translate}px) scale(${scale})`,
+        depthOpacity,
+        zIndex,
+        behind: frontIndex > 0,
+      };
     });
   });
 

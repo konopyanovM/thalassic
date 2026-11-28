@@ -15,6 +15,7 @@
       [style.transform]="layouts()[index].transform"
       [style.z-index]="layouts()[index].zIndex"
       [style.--tls-toast-depth-opacity]="layouts()[index].depthOpacity"
+      [class.tls-toast--behind]="layouts()[index].behind"
       [message]="toast.message"
       [title]="toast.title"
       [color]="toast.color"

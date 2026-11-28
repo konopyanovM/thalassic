@@ -1,8 +1,22 @@
+import { breakpoint } from '@thalassic/core';
 import { toastColor, toastPosition, toastSeverity, toastStacking } from './toast.types';
 
 export interface ToastConfig {
   /** Corner of the viewport toasts are anchored to. */
   position: toastPosition;
+  /**
+   * Corner the stack moves to at or below {@link compactBelow}. A narrow viewport
+   * often keeps different chrome at its edges than a wide one, so the corner that
+   * suits a desktop can sit under a phone's notch or out of thumb reach. `null`
+   * keeps {@link position} at every width.
+   */
+  compactPosition: toastPosition | null;
+  /**
+   * Breakpoint at or below which {@link compactPosition} applies. `null` keeps
+   * {@link position} at every width. Takes effect only when the app provides the
+   * viewport (`provideViewport()`).
+   */
+  compactBelow: breakpoint | null;
   /** Layout of multiple toasts: a hover-to-expand pile, or an always-open list. */
   stacking: toastStacking;
   /** Auto-dismiss delay in milliseconds. `0` keeps the toast until dismissed explicitly. */
@@ -29,6 +43,8 @@ export interface ToastConfig {
 
 export const DEFAULT_TOAST_CONFIG: ToastConfig = {
   position: 'top-end',
+  compactPosition: null,
+  compactBelow: null,
   stacking: 'collapsed',
   duration: 5000,
   max: 5,

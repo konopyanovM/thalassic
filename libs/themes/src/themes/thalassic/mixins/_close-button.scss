@@ -4,8 +4,8 @@
 
 /// The compact icon-only dismiss control shared by closable surfaces: a quiet
 /// square that shows a wash on hover and the standard ring on keyboard focus.
-/// Positioning stays with the caller — a toast keeps it in the flex row, an
-/// alert pins it to the corner.
+/// Positioning stays with the caller, which may keep it in a flex row or pin
+/// it to a corner.
 @mixin close-button($size: 28px) {
   width: $size;
   height: $size;

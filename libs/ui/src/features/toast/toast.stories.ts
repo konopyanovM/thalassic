@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { applicationConfig, Meta, StoryObj } from '@storybook/angular';
+import { provideViewport } from '@thalassic/core';
 import { provideThalassicUIConfig } from '../../providers';
 import { toastPosition, toastStacking } from './toast.types';
 import { Button } from '../button';
@@ -88,6 +89,25 @@ export const ExpandedList: Story = {
 /** Classic snackbar spot along the bottom center of the viewport. */
 export const BottomCenter: Story = {
   decorators: [withToastConfig('bottom-center', 'collapsed')],
+};
+
+/**
+ * Top-end on a wide viewport, bottom-center at or below `sm`: narrow the
+ * viewport past the breakpoint to watch the stack re-anchor.
+ */
+export const CompactBottom: Story = {
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideViewport(),
+        provideThalassicUIConfig({
+          components: {
+            toast: { position: 'top-end', compactPosition: 'bottom-center', compactBelow: 'sm' },
+          },
+        }),
+      ],
+    }),
+  ],
 };
 
 /**
