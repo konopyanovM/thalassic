@@ -10,7 +10,11 @@ export interface ToastOptions {
   message: string;
   title?: string;
   color?: toastColor;
-  /** Auto-dismiss delay in ms; `0` keeps it open until dismissed. Falls back to the config. */
+  /**
+   * Auto-dismiss delay in ms; `0` keeps it open until dismissed. Falls back to
+   * the config's `actionDuration` when the toast carries an action, else to its
+   * `duration`.
+   */
   duration?: number;
   /** Whether to render a close button. Falls back to the config. */
   closable?: boolean;
@@ -84,7 +88,7 @@ export class ToastService {
   public show(options: ToastOptions): ToastRef {
     this._ensureOutlet();
 
-    const duration = options.duration ?? this._config.duration;
+    const duration = options.duration ?? this._defaultDuration(options);
 
     const toast: ToastState = {
       id: ++this._counter,
@@ -160,6 +164,12 @@ export class ToastService {
   }
 
   // Private methods
+  /** The configured delay for a toast that names none of its own. */
+  private _defaultDuration(options: ToastOptions): number {
+    const { actionDuration, duration } = this._config;
+    return options.action && actionDuration !== null ? actionDuration : duration;
+  }
+
   private _startTimer(id: number, remaining: number): void {
     if (this._paused) {
       this._timers.set(id, { remaining, startedAt: Date.now(), handle: null });

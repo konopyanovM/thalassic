@@ -76,6 +76,48 @@ describe('ToastService', () => {
     expect(danger.color).toBe('danger');
   });
 
+  describe('with a separate delay for toasts that carry an action', () => {
+    let configured: ToastService;
+    const undo = { label: 'Undo', handler: () => undefined };
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: Overlay, useValue: overlayStub() },
+          { provide: TOAST_CONFIG, useValue: { ...DEFAULT_TOAST_CONFIG, actionDuration: 10000 } },
+        ],
+      });
+      configured = TestBed.inject(ToastService);
+    });
+
+    afterEach(() => configured.clear());
+
+    it('gives a toast with an action the action delay', () => {
+      configured.show({ message: 'Removed', action: undo });
+
+      expect(configured.toasts()[0].duration).toBe(10000);
+    });
+
+    it('keeps the plain delay for a toast without one', () => {
+      configured.show({ message: 'Saved' });
+
+      expect(configured.toasts()[0].duration).toBe(DEFAULT_TOAST_CONFIG.duration);
+    });
+
+    it('lets a delay given with the toast win over both', () => {
+      configured.show({ message: 'Removed', action: undo, duration: 0 });
+
+      expect(configured.toasts()[0].duration).toBe(0);
+    });
+  });
+
+  it('gives a toast with an action the plain delay when no action delay is configured', () => {
+    service.show({ message: 'Removed', action: { label: 'Undo', handler: () => undefined } });
+
+    expect(service.toasts()[0].duration).toBe(DEFAULT_TOAST_CONFIG.duration);
+  });
+
   it('resolves convenience-method colors through the configured severity map', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

@@ -21,6 +21,12 @@ export interface ToastConfig {
   stacking: toastStacking;
   /** Auto-dismiss delay in milliseconds. `0` keeps the toast until dismissed explicitly. */
   duration: number;
+  /**
+   * Auto-dismiss delay in milliseconds for a toast that carries an action, which
+   * needs time to be read and then reached; `0` keeps it until dismissed. `null`
+   * gives it {@link duration} like any other toast.
+   */
+  actionDuration: number | null;
   /** Maximum number of toasts kept at once; showing more dismisses the oldest. */
   max: number;
   /** Default color when a toast does not specify one. */
@@ -47,6 +53,7 @@ export const DEFAULT_TOAST_CONFIG: ToastConfig = {
   compactBelow: null,
   stacking: 'collapsed',
   duration: 5000,
+  actionDuration: null,
   max: 5,
   color: 'primary',
   severityColors: {
