@@ -17,6 +17,38 @@
     );
 
     @include mixins.touch-target(var(--tls-chip-height));
+
+    // The state layer: a wash of the chip's own label colour laid over it, so
+    // one rule answers the pointer on every variant and in either state — a
+    // faint tint over an outlined chip, a lightening over a filled one. Its
+    // strengths are the toggle group's, so the two controls answer alike.
+    &::before {
+      content: '';
+
+      position: absolute;
+      inset: 0;
+
+      border-radius: inherit;
+
+      background-color: currentColor;
+      opacity: 0;
+
+      pointer-events: none;
+
+      transition: opacity var(--motion-fast) var(--motion-ease-in-out);
+    }
+
+    &:not(.tls-chip--disabled) {
+      @include mixins.hover-capable {
+        &:hover::before {
+          opacity: 0.075;
+        }
+      }
+
+      &:active::before {
+        opacity: 0.15;
+      }
+    }
   }
 
   &.tls-chip--checked {
