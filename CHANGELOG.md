@@ -1,3 +1,43 @@
+## 22.28.0 (2026-11-29)
+
+### 🚀 Features
+
+- **chip:** answer hover and press with a state layer ([846c9cc](https://github.com/konopyanovM/thalassic/commit/846c9cc))
+- **chip:** let a chip be removed from its own button ([d38114c](https://github.com/konopyanovM/thalassic/commit/d38114c))
+- **select:** add a plain variant for in-place fields ([542eaca](https://github.com/konopyanovM/thalassic/commit/542eaca))
+- **themes:** make fields borderless with a keyboard-only focus ring, roomier insets and touch-sized text ([5e65ac1](https://github.com/konopyanovM/thalassic/commit/5e65ac1))
+- **themes:** draw a compact calendar day's press and hover on its number's circle ([6047e25](https://github.com/konopyanovM/thalassic/commit/6047e25))
+- **themes:** let a vertical toggle group's options grow with their content ([c2607c1](https://github.com/konopyanovM/thalassic/commit/c2607c1))
+- **themes:** make danger a configurable palette and colour role ([3917538](https://github.com/konopyanovM/thalassic/commit/3917538))
+- **toast:** draw the toast as a neutral card and anchor it per breakpoint ([771e856](https://github.com/konopyanovM/thalassic/commit/771e856))
+- **toast:** give a toast with an action its own auto-dismiss delay ([b87652f](https://github.com/konopyanovM/thalassic/commit/b87652f))
+- **toggle-group:** round a group's ends into a pill ([cf535a8](https://github.com/konopyanovM/thalassic/commit/cf535a8))
+- **ui:** let a form item name a group of controls ([3cc1147](https://github.com/konopyanovM/thalassic/commit/3cc1147))
+- **ui:** let a calendar limit the days it can pick and a picker field carry its form wiring ([0c8a1e9](https://github.com/konopyanovM/thalassic/commit/0c8a1e9))
+- **ui:** give sheets one surface, gutter and backdrop, and let drawers use the dialog parts ([743688c](https://github.com/konopyanovM/thalassic/commit/743688c))
+- **ui:** let a calendar take its header from a template ([c6843ca](https://github.com/konopyanovM/thalassic/commit/c6843ca))
+- **ui:** name weekday headers in the configured locale ([1777c60](https://github.com/konopyanovM/thalassic/commit/1777c60))
+- **ui:** name standalone months and weekdays in their standalone form, capitalized ([15b42c7](https://github.com/konopyanovM/thalassic/commit/15b42c7))
+- **ui:** order dates as the locale writes them ([2cbc710](https://github.com/konopyanovM/thalassic/commit/2cbc710))
+- **ui:** add a list variant to the toggle group for a page of choices ([eeeef71](https://github.com/konopyanovM/thalassic/commit/eeeef71))
+- **ui:** let a select or multi-select open its list as a bottom sheet on a small screen ([507b29e](https://github.com/konopyanovM/thalassic/commit/507b29e))
+- **ui:** let the month calendar follow the finger while paging ([4e384ca](https://github.com/konopyanovM/thalassic/commit/4e384ca))
+- **ui:** settle the month calendar on the shared drag motion ([8eaa51c](https://github.com/konopyanovM/thalassic/commit/8eaa51c))
+- **ui:** draw a skeleton in an image's box until its picture is ready ([fe6a921](https://github.com/konopyanovM/thalassic/commit/fe6a921))
+- **ui/calendar:** select a day, mark days by shape, and fit the month to its height ([dbd5814](https://github.com/konopyanovM/thalassic/commit/dbd5814))
+
+### 🩹 Fixes
+
+- **themes:** give a segment under the pointer the controls' own hover wash ([7500f9e](https://github.com/konopyanovM/thalassic/commit/7500f9e))
+- **themes:** give a menu shown as a sheet the surface every sheet shares ([4e0ba1b](https://github.com/konopyanovM/thalassic/commit/4e0ba1b))
+- **themes:** sweep skeletons only at the full motion level ([27266d9](https://github.com/konopyanovM/thalassic/commit/27266d9))
+- **themes:** leave a step faster than entering and gate the remaining motion ([b16abd9](https://github.com/konopyanovM/thalassic/commit/b16abd9))
+- **ui:** let panels follow their field when a dialog or sheet body scrolls ([de89fea](https://github.com/konopyanovM/thalassic/commit/de89fea))
+
+### ❤️ Thank You
+
+- konopyanov
+
 ## 22.27.0 (2026-11-15)
 
 ### 🚀 Features
