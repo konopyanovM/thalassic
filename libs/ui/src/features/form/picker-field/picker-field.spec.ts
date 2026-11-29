@@ -56,4 +56,12 @@ describe('PickerField', () => {
 
     expect(fixture.nativeElement.classList).not.toContain('tls-form-control--show-error');
   });
+
+  it('moves focus to its trigger rather than its frame', () => {
+    fixture.componentInstance.focus();
+
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('.tls-picker-field__trigger'),
+    );
+  });
 });

@@ -11,3 +11,14 @@
 @if (endIconTemplate(); as template) {
   <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="{ $implicit: context() }" />
 }
+
+@if (removable()) {
+  <button
+    type="button"
+    class="tls-chip__remove"
+    [attr.aria-label]="removeLabel() ?? null"
+    (click)="remove.emit()"
+  >
+    <tls-icon name="close" aria-hidden="true" />
+  </button>
+}

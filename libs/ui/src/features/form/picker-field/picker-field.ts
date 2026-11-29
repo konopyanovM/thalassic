@@ -1,4 +1,12 @@
-import { booleanAttribute, Component, computed, input, InputSignal } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  InputSignal,
+  viewChild,
+} from '@angular/core';
 import { injectPopupAnnouncement, POPUP_TRIGGER_FORWARDED } from '../../../abstract/popup-trigger';
 import { Icon } from '../../icon';
 import { controlSize } from '../../../types';
@@ -49,6 +57,9 @@ export class PickerField {
   /** Whether the value is refused: the field takes its error ring and the trigger reports it. */
   readonly invalid = input(false, { transform: booleanAttribute });
 
+  /** The button that takes focus and opens the consumer's panel. */
+  private readonly _trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
+
   protected readonly hostClasses = computed(() => {
     const array = [
       'tls-picker-field',
@@ -63,4 +74,12 @@ export class PickerField {
 
     return array;
   });
+
+  /**
+   * Moves focus to the trigger, as a form control's `focus` does: the host is
+   * only a frame. For a consumer handing focus back once its panel has gone.
+   */
+  public focus(): void {
+    this._trigger().nativeElement.focus();
+  }
 }

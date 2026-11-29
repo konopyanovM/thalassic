@@ -1,3 +1,5 @@
+@use '../../mixins' as mixins;
+
 .tls-chip {
   --tls-chip-border-radius: var(--radius-md);
 
@@ -10,5 +12,56 @@
 
   &--fluid {
     width: 100%;
+  }
+
+  // A removable chip ends in its remove button, which takes the place of the
+  // trailing padding: the button's own round field gives the end its room.
+  &--removable {
+    padding-inline-end: var(--spacing-1);
+  }
+
+  // A round button sized to the chip's text, washed in the chip's own label
+  // colour where it answers the pointer or a press, so it reads on every
+  // variant.
+  &__remove {
+    width: 1.5em;
+    height: 1.5em;
+
+    padding: 0;
+
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+
+    border: none;
+    border-radius: var(--radius-full);
+
+    background-color: transparent;
+
+    color: inherit;
+
+    cursor: pointer;
+
+    transition: background-color var(--motion-fast) var(--motion-ease-in-out);
+
+    @include mixins.hover-capable {
+      &:hover {
+        background-color: color-mix(in srgb, currentColor 12%, transparent);
+      }
+    }
+
+    &:active {
+      background-color: color-mix(in srgb, currentColor 20%, transparent);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    .tls-icon {
+      width: 1em;
+      height: 1em;
+    }
   }
 }

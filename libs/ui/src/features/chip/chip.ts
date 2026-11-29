@@ -7,15 +7,18 @@ import {
   inject,
   input,
   InputSignal,
+  output,
+  OutputEmitterRef,
   signal,
   TemplateRef,
 } from '@angular/core';
+import { Icon } from '../icon';
 import { CHIP_CONFIG } from './chip.token';
 import { ChipContext, chipColor, chipSize, chipTemplateContext, chipVariant } from './chip.types';
 
 @Component({
   selector: 'tls-chip',
-  imports: [NgTemplateOutlet],
+  imports: [Icon, NgTemplateOutlet],
   templateUrl: './chip.html',
   host: {
     class: 'tls-chip',
@@ -32,6 +35,20 @@ export class Chip {
   public readonly rounded = input(false, { transform: booleanAttribute });
   public readonly icon = input(false, { transform: booleanAttribute });
   public readonly fluid = input(false, { transform: booleanAttribute });
+  /**
+   * Ends the chip with a button that removes it, for a chip standing for
+   * something the reader can take away: an applied filter, an entered value.
+   * The chip only asks — `remove` reports the press, and the consumer drops it.
+   */
+  public readonly removable = input(false, { transform: booleanAttribute });
+  /**
+   * The remove button's accessible name, naming what goes ("Remove chest"), as
+   * the button shows only an icon. Required with `removable`.
+   */
+  public readonly removeLabel = input<string>();
+
+  /** Reports a press of the remove button. */
+  public readonly remove: OutputEmitterRef<void> = output<void>();
 
   public readonly context = signal<ChipContext>({
     checked: false,
@@ -57,6 +74,7 @@ export class Chip {
     if (this.rounded()) array.push(`${className}--rounded`);
     if (this.icon()) array.push(`${className}--icon`);
     if (this.fluid()) array.push(`${className}--fluid`);
+    if (this.removable()) array.push(`${className}--removable`);
 
     return array;
   });
