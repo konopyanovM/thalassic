@@ -1,15 +1,15 @@
 @for (chip of value(); track $index; let index = $index) {
-  <tls-chip size="sm" variant="filled" color="primary" [label]="chip">
-    <ng-template #endIcon>
-      <button
-        type="button"
-        class="tls-chip-input__remove"
-        [attr.aria-label]="'Remove ' + chip"
-        [disabled]="notInteractive()"
-        (click)="removeChip(index)"
-      >×</button>
-    </ng-template>
-  </tls-chip>
+  <!-- A field that cannot be changed draws its chips without a way to remove
+       them, rather than with one that refuses. -->
+  <tls-chip
+    size="sm"
+    variant="filled"
+    color="primary"
+    [label]="chip"
+    [removable]="!notInteractive()"
+    [removeLabel]="labels.remove(chip)"
+    (remove)="removeChip(index)"
+  />
 }
 <input
   class="tls-chip-input__field"

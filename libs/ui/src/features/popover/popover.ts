@@ -1,9 +1,13 @@
+import { FocusTrap, FocusTrapFactory } from '@angular/cdk/a11y';
 import { ConnectedPosition } from '@angular/cdk/overlay';
+import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   booleanAttribute,
   Component,
   computed,
   inject,
+  Injector,
   input,
   output,
   TemplateRef,
@@ -32,6 +36,7 @@ import { POPOVER_CONFIG } from './popover.token';
         [id]="id"
         role="dialog"
         aria-modal="false"
+        tabindex="-1"
         [attr.aria-label]="ariaLabel() ?? null"
       >
         <ng-content></ng-content>
@@ -44,6 +49,15 @@ export class Popover {
 
   private readonly _config = inject(POPOVER_CONFIG);
   private readonly _overlay = createOverlayManager();
+  private readonly _focusTrapFactory = inject(FocusTrapFactory);
+  private readonly _document = inject(DOCUMENT);
+  private readonly _injector = inject(Injector);
+
+  /** What held focus when the panel opened, handed focus back as it closes. */
+  private _returnFocusTo: HTMLElement | null = null;
+
+  /** Keeps Tab within the panel while it holds focus. */
+  private _focusTrap: FocusTrap | null = null;
 
   private readonly _templateRef = viewChild.required<TemplateRef<unknown>>('content');
 
@@ -86,6 +100,11 @@ export class Popover {
    * Leave focus where it is when the panel is pressed, for a panel that is only pointed at
    * while its owner keeps focus: picking from it then never blurs the field it belongs to.
    * Leave it off for a panel holding a text field, which a press has to be able to focus.
+   *
+   * Such a panel also leaves focus with its owner as it opens. Any other panel takes focus
+   * itself, on its first control, and holds Tab while it is open: it is drawn at the end of
+   * the page, so focus left behind could never reach it, and focus tabbing on past it would
+   * fall off the page.
    */
   public readonly keepFocusOnPress = input(false, { transform: booleanAttribute });
 
@@ -111,8 +130,13 @@ export class Popover {
       hasBackdrop: this.backdrop(),
       insideElements: [originElement],
       keepFocusOnPanePress: this.keepFocusOnPress(),
-      onClose: cause => this.closed.emit(cause),
+      onClose: cause => {
+        this._returnFocus(cause);
+        this.closed.emit(cause);
+      },
     });
+
+    if (!this.keepFocusOnPress()) this._takeFocusOnceShown();
   }
 
   public close(): void {
@@ -125,5 +149,50 @@ export class Popover {
     } else {
       this.open(trigger);
     }
+  }
+
+  // Private methods
+  /**
+   * Moves focus into the panel once it is drawn — to the control marked `cdkFocusInitial`,
+   * or else the first one — and holds Tab within it. A panel with nothing to focus takes
+   * focus itself, so focus never stays behind on a page the panel covers.
+   */
+  private _takeFocusOnceShown(): void {
+    const focused = this._document.activeElement;
+    this._returnFocusTo = focused instanceof HTMLElement ? focused : null;
+
+    afterNextRender(
+      () => {
+        const panel = this._document.getElementById(this.id);
+        if (!panel) return;
+
+        this._focusTrap = this._focusTrapFactory.create(panel);
+        if (!this._focusTrap.focusInitialElement()) panel.focus();
+      },
+      { injector: this._injector },
+    );
+  }
+
+  /**
+   * Hands focus back to where it was when the panel opened: after Escape, or the owner
+   * closing it. Not after a press outside, where focus already belongs to whatever was
+   * pressed; nor once focus has left the panel for somewhere else, which keeps it.
+   */
+  private _returnFocus(cause: overlayCloseCause): void {
+    if (this._focusTrap) {
+      this._focusTrap.destroy();
+      this._focusTrap = null;
+    }
+
+    const target = this._returnFocusTo;
+    this._returnFocusTo = null;
+    if (cause === 'outside-pointer' || !target) return;
+
+    const focused = this._document.activeElement;
+    const panel = this._document.getElementById(this.id);
+    const focusInPanel = panel !== null && panel.contains(focused);
+    if (!focusInPanel && focused !== this._document.body) return;
+
+    target.focus();
   }
 }

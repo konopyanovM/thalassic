@@ -1,5 +1,5 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { Component, signal, viewChild } from '@angular/core';
+import { ApplicationRef, Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { overlayPosition } from '../../types';
 import { Popover } from './popover';
@@ -12,6 +12,7 @@ import { Popover } from './popover';
       [position]="position()"
       [ariaLabel]="ariaLabel()"
       [panelClass]="panelClass()"
+      [keepFocusOnPress]="keepFocusOnPress()"
     >
       <p class="popover-content">Content</p>
     </tls-popover>
@@ -21,6 +22,7 @@ class HostComponent {
   public readonly position = signal<overlayPosition>('bottom');
   public readonly ariaLabel = signal<string | undefined>(undefined);
   public readonly panelClass = signal<string | string[] | undefined>(undefined);
+  public readonly keepFocusOnPress = signal(false);
   public readonly popover = viewChild.required(Popover);
 }
 
@@ -229,6 +231,47 @@ describe('Popover', () => {
       fixture.detectChanges();
 
       expect(getPopover().isOpen()).toBe(true);
+    });
+  });
+
+  describe('focus', () => {
+    // The panel is drawn on the next render, and focus is moved into it then.
+    function drawPanel(): void {
+      fixture.detectChanges();
+      TestBed.inject(ApplicationRef).tick();
+    }
+
+    beforeEach(() => {
+      trigger.focus();
+    });
+
+    it('should take focus into the panel as it opens', () => {
+      getPopover().open(trigger);
+      drawPanel();
+
+      const panel = queryPanel();
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+    });
+
+    it('should hand focus back to what opened it on Escape', () => {
+      getPopover().open(trigger);
+      drawPanel();
+
+      queryPanel()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('should leave focus with its owner for a panel only pointed at', async () => {
+      host.keepFocusOnPress.set(true);
+      await fixture.whenStable();
+
+      getPopover().open(trigger);
+      drawPanel();
+
+      expect(document.activeElement).toBe(trigger);
     });
   });
 

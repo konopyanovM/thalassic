@@ -15,6 +15,7 @@ import {
 import { FORM_CONTROL, ValueFormControl } from '../../../abstract/form';
 import { controlSize } from '../../../types';
 import { Chip } from '../../chip';
+import { ChipInputLabels } from './chip-input.config';
 import { CHIP_INPUT_CONFIG } from './chip-input.token';
 
 @Component({
@@ -35,6 +36,8 @@ export class ChipInput extends ValueFormControl<string[]> {
     { transform: booleanAttribute },
   );
   public readonly separator: InputSignal<string[]> = input<string[]>(this._config.separator);
+
+  protected readonly labels: ChipInputLabels = this._config.labels;
 
   protected readonly inputValue = signal('');
 
