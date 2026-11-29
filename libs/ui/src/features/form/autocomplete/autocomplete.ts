@@ -215,7 +215,7 @@ export class Autocomplete<T, V = unknown> extends AbstractSelect<T, V, V | null>
     return options.filter(option => option.label.toLowerCase().includes(query));
   }
 
-  protected override hostStateClasses(): string[] {
+  protected override hostModifierClasses(): string[] {
     if (!this.loading()) return [];
     return [`${this.hostClassBase}--loading`];
   }

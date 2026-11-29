@@ -93,7 +93,10 @@
       }
     }
 
-    &:focus {
+    // A field whose focus sits on an inner control — a picker's trigger —
+    // rather than on its frame holds focus through `:focus-within`.
+    &:focus,
+    &:focus-within {
       --tls-form-control-background: var(--field-background);
     }
   }

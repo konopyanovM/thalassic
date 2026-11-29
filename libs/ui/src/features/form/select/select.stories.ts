@@ -1,6 +1,7 @@
-import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
+import { applicationConfig, type Meta, moduleMetadata, type StoryObj } from '@storybook/angular';
 import { provideViewport } from '@thalassic/core';
 import { STORY_FORM_CONTROL_ARGS, STORY_SIZE_OPTIONS } from '../../../../.storybook/constants';
+import { InputNumber } from '../input-number';
 import { Select as SelectComponent } from './select';
 import { DEFAULT_SELECT_CONFIG } from './select.config';
 import { SELECT_CONFIG } from './select.token';
@@ -12,6 +13,7 @@ const meta: Meta<SelectComponent<{ label: string; value: string; disabled?: bool
     value: '',
     placeholder: 'Select an option',
     size: 'md',
+    variant: 'outlined',
     fluid: false,
     clearable: false,
     tabindex: 0,
@@ -31,6 +33,10 @@ const meta: Meta<SelectComponent<{ label: string; value: string; disabled?: bool
       control: { type: 'select' },
       options: STORY_SIZE_OPTIONS,
     },
+    variant: {
+      control: { type: 'select' },
+      options: ['outlined', 'plain'],
+    },
     inputId: { control: false },
   },
 };
@@ -39,6 +45,44 @@ export default meta;
 type Story = StoryObj<SelectComponent<unknown>>;
 
 export const Select: Story = {};
+
+export const Plain: Story = {
+  args: { variant: 'plain', clearable: true, value: 'option2' },
+};
+
+/**
+ * A plain select among plain number fields in a dense row: each control shows its fill only
+ * under the pointer or while it holds focus, and all take their type from the row.
+ */
+export const PlainAmongPlainFields: Story = {
+  decorators: [moduleMetadata({ imports: [InputNumber] })],
+  render: () => ({
+    props: {
+      efforts: Array.from({ length: 9 }, (_, index) => {
+        const effort = 6 + index / 2;
+        return { label: String(effort), value: effort };
+      }),
+    },
+    template: `
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <tls-input-number variant="plain" size="sm" ariaLabel="Weight" [value]="60" [step]="0.5" style="--tls-input-number-width: 80px;" />
+        <tls-input-number variant="plain" size="sm" ariaLabel="Reps" [value]="8" style="--tls-input-number-width: 64px;" />
+        <tls-select
+          variant="plain"
+          size="sm"
+          clearable
+          ariaLabel="Effort"
+          placeholder="RPE"
+          [options]="efforts"
+          optionLabel="label"
+          optionValue="value"
+          [value]="8.5"
+          style="--tls-select-width: 96px;"
+        />
+      </div>
+    `,
+  }),
+};
 
 export const VirtualScroll: Story = {
   args: {

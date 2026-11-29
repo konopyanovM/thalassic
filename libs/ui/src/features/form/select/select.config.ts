@@ -1,8 +1,10 @@
 import { breakpoint } from '@thalassic/core';
 import { controlSize } from '../../../types';
+import { inputVariant } from '../input/input.types';
 
 export interface SelectConfig {
   size: controlSize;
+  variant: inputVariant;
   placeholder: string;
   fluid: boolean;
   clearable: boolean;
@@ -27,6 +29,7 @@ export interface SelectConfig {
 
 export const DEFAULT_SELECT_CONFIG: SelectConfig = {
   size: 'md',
+  variant: 'outlined',
   placeholder: '',
   fluid: false,
   clearable: false,

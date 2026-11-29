@@ -254,7 +254,7 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
     array.push(`${this.CLASS_NAME}--${this.size()}`);
     if (this.fluid()) array.push(`${this.CLASS_NAME}--fluid`);
 
-    return array.concat(this.hostStateClasses(), this.controlClasses());
+    return array.concat(this.hostModifierClasses(), this.controlClasses());
   });
 
   protected get listboxId(): string {
@@ -287,10 +287,10 @@ export abstract class AbstractSelect<T, V, ValueType> extends ValueFormControl<V
   protected abstract clear(): void;
 
   /**
-   * Host modifiers for states only one control has, listed alongside the shared ones. Read from
-   * within the host-class computation, so signals a control reads here stay reactive.
+   * Host modifiers only one control has — a state or a variant — listed alongside the shared ones.
+   * Read from within the host-class computation, so signals a control reads here stay reactive.
    */
-  protected hostStateClasses(): string[] {
+  protected hostModifierClasses(): string[] {
     return [];
   }
 

@@ -244,6 +244,32 @@ describe('Select', () => {
     });
   });
 
+  describe('variant', () => {
+    it('should carry the outlined variant class on the host by default', () => {
+      const selectFixture = TestBed.createComponent(Select);
+      selectFixture.detectChanges();
+
+      const hostElement: HTMLElement = selectFixture.nativeElement;
+
+      expect(hostElement.classList).toContain('tls-form-control--outlined');
+      expect(hostElement.classList).not.toContain('tls-form-control--plain');
+    });
+
+    it('should switch the host to the plain variant class', () => {
+      const selectFixture = TestBed.createComponent(Select);
+      selectFixture.componentRef.setInput('variant', 'plain');
+      selectFixture.detectChanges();
+
+      const hostElement: HTMLElement = selectFixture.nativeElement;
+
+      expect(hostElement.classList).toContain('tls-form-control--plain');
+      expect(hostElement.classList).not.toContain('tls-form-control--outlined');
+      expect(Array.from(hostElement.classList)).toEqual(
+        expect.arrayContaining(['tls-select', 'tls-form-control', 'tls-form-control--md']),
+      );
+    });
+  });
+
   describe('keyboard', () => {
     it('should open on ArrowDown when closed', () => {
       keydown('ArrowDown');

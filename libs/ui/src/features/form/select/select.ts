@@ -17,6 +17,7 @@ import { breakpoint, PanDirective } from '@thalassic/core';
 import { AbstractSelect, FORM_CONTROL, Option } from '../../../abstract/form';
 import { controlSize } from '../../../types';
 import { Icon } from '../../icon';
+import { inputVariant } from '../input/input.types';
 import { Loader } from '../../loader';
 import { VirtualScroll } from '../../virtual-scroll';
 import { SELECT_CONFIG } from './select.token';
@@ -46,6 +47,12 @@ export class Select<T, V = unknown> extends AbstractSelect<T, V, V | null> {
   public readonly value: ModelSignal<V | null> = model<V | null>(null);
   public readonly placeholder = input<string>(this._config.placeholder);
   public readonly size: InputSignal<controlSize> = input<controlSize>(this._config.size);
+  /**
+   * How the field presents itself at rest, as a text field's does: `plain` draws no fill until
+   * it is hovered or focused and takes its type from the text around it, so a choice can sit
+   * among plain fields and read as part of the line.
+   */
+  public readonly variant: InputSignal<inputVariant> = input<inputVariant>(this._config.variant);
   public readonly fluid: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
     this._config.fluid,
     { transform: booleanAttribute },
@@ -94,6 +101,10 @@ export class Select<T, V = unknown> extends AbstractSelect<T, V, V | null> {
 
   protected isOptionSelected(option: Option<V>): boolean {
     return option.value === this.value();
+  }
+
+  protected override hostModifierClasses(): string[] {
+    return [`${this.CLASS_NAME}--${this.variant()}`];
   }
 
   protected override sheetBreakpoint(): breakpoint | null {
