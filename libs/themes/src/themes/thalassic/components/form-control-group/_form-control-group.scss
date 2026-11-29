@@ -209,4 +209,54 @@
   ) {
     @include mixins.field-refused(tls-form-control-group);
   }
+
+  // A field floating over content that scrolls beneath it. The field's own wash is
+  // translucent so it lands one step off any surface, which over moving content
+  // would let the rows show through sharp, their text colliding with the value. So
+  // the wash is drawn as a layer over a frosted fill of the surface: what passes
+  // under reads as blurred colour, and the wash on top still answers hover, focus
+  // and disabled as on any field. Last in the block, so the disabled rule below
+  // outranks the one above at equal specificity.
+  &--floating {
+    // iOS's bar material: the surface at the lowest share that keeps the value at
+    // WCAG AA over pure black or pure white beneath, blur not credited, and a blur
+    // strong enough that what shows through carries no detail.
+    --tls-form-control-group-floating-fill: color-mix(in srgb, var(--color-surface) 75%, transparent);
+    --tls-form-control-group-floating-backdrop: blur(20px) saturate(180%);
+    // Resolved here, on the field, so it follows the background its states set.
+    --tls-form-control-group-floating-wash: var(--tls-form-control-group-background, var(--field-background));
+
+    // An image layer paints above the background colour, which is what puts the
+    // wash over the frost. A change of wash therefore swaps rather than fades.
+    background-color: var(--tls-form-control-group-floating-fill);
+    background-image: linear-gradient(
+      var(--tls-form-control-group-floating-wash),
+      var(--tls-form-control-group-floating-wash)
+    );
+    // A small lift to stand off what it floats over. The focus and error rings are
+    // drawn on the border, so they never contend with it.
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: var(--tls-form-control-group-floating-backdrop);
+
+    // Disabled keeps the frost beneath and thins only the wash, as on any field.
+    &.tls-form-control.tls-form-control--disabled,
+    &:has(.tls-form-control.tls-form-control.tls-form-control--disabled) {
+      --tls-form-control-group-floating-wash: var(--field-background-disabled);
+
+      background-color: var(--tls-form-control-group-floating-fill);
+    }
+
+    // Opaque wherever nothing would blur what shows through — a fill alone over
+    // sharp content reads as a smudge, not as a material — and wherever the reader
+    // asks for less transparency. The prefixed property counts: WebKit before 18
+    // blurs only under that name.
+    @supports not ((backdrop-filter: blur(0)) or (-webkit-backdrop-filter: blur(0))) {
+      --tls-form-control-group-floating-fill: var(--color-surface);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      --tls-form-control-group-floating-fill: var(--color-surface);
+      --tls-form-control-group-floating-backdrop: none;
+    }
+  }
 }

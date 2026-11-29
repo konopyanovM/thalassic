@@ -23,6 +23,16 @@ describe('FormControlGroup', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should mark the field as floating only when asked to', async () => {
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.classList).not.toContain('tls-form-control-group--floating');
+
+    fixture.componentRef.setInput('floating', true);
+    await fixture.whenStable();
+
+    expect(host.classList).toContain('tls-form-control-group--floating');
+  });
+
   it('should do nothing when it wraps no control', () => {
     expect(() => component.activateControl()).not.toThrow();
   });

@@ -55,6 +55,16 @@ export class FormControlGroup {
     this._config.fluid,
     { transform: booleanAttribute },
   );
+  /**
+   * Floats the field over content that scrolls beneath it — a search bar held at the top
+   * of a list. Its own translucent wash then sits on a frosted layer of the surface, so
+   * what passes under it reads as blurred colour rather than as text colliding with the
+   * value, and it casts a small shadow to stand off what it floats over.
+   */
+  public readonly floating: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
+    false,
+    { transform: booleanAttribute },
+  );
 
   // Computed
   protected readonly hostClasses: Signal<string[]> = computed(() => {
@@ -63,6 +73,7 @@ export class FormControlGroup {
 
     array.push(`${className}--${this.size()}`);
     if (this.fluid()) array.push(`${className}--fluid`);
+    if (this.floating()) array.push(`${className}--floating`);
 
     return array;
   });

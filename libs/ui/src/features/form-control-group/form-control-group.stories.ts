@@ -36,6 +36,7 @@ const meta: Meta<FormControlGroupComponent> = {
   args: {
     size: 'md',
     fluid: false,
+    floating: false,
   },
   argTypes: {
     size: {
@@ -90,6 +91,34 @@ export const Fluid: Story = {
         <tls-form-control-group ${argsToTemplate(args)}>
           <tls-input placeholder="Full width" />
         </tls-form-control-group>
+      </div>
+    `,
+  }),
+};
+
+/**
+ * Held over a list that scrolls beneath it: the rows pass under the field blurred, so
+ * the value and placeholder stay legible over any of them.
+ */
+export const Floating: Story = {
+  args: {
+    fluid: true,
+    floating: true,
+  },
+  render: args => ({
+    props: { ...args, rows: Array.from({ length: 24 }, (_, index) => index + 1) },
+    template: `
+      <div style="width: 360px; height: 320px; overflow: auto;">
+        <div style="position: sticky; top: 8px; z-index: 1; padding-inline: 8px;">
+          <tls-form-control-group ${argsToTemplate(args)}>
+            <tls-input placeholder="Search" />
+          </tls-form-control-group>
+        </div>
+        @for (row of rows; track row) {
+          <p style="margin: 8px; padding: 12px; border-radius: 8px; background: var(--color-surface-container);">
+            <strong>Row {{ row }}</strong> · passing beneath the field
+          </p>
+        }
       </div>
     `,
   }),
