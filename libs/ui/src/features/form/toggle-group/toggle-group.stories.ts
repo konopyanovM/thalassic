@@ -24,6 +24,7 @@ const meta: Meta<ToggleGroup<StoryOption, string>> = {
     color: 'primary',
     variant: 'filled',
     orientation: 'horizontal',
+    rounded: false,
     fluid: false,
     ...STORY_FORM_CONTROL_ARGS,
   },

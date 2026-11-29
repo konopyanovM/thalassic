@@ -23,6 +23,15 @@
     corner-shape: var(--corner-shape-squircle);
   }
 
+  // A pill has no corner left to shape — the arc spans the whole end, which a
+  // superellipse would flatten back towards a rectangle. Set after the squircle
+  // rule, which it overrides wherever the browser draws one.
+  &--rounded {
+    --tls-toggle-group-border-radius: calc(var(--tls-toggle-group-option-height) / 2);
+
+    corner-shape: round;
+  }
+
   &--vertical {
     flex-direction: column;
 

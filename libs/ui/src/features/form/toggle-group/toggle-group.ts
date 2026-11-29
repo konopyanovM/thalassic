@@ -70,6 +70,14 @@ export class ToggleGroup<T, V = unknown> extends SelectionGroup<T, V> {
   public readonly orientation: InputSignal<orientation> = input<orientation>(
     this._config.orientation,
   );
+  /**
+   * Rounds the group's ends fully, into a pill. A segmented group's chosen pill
+   * follows, since it is always drawn concentric with the track.
+   */
+  public readonly rounded: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
+    this._config.rounded,
+    { transform: booleanAttribute },
+  );
   /** Whether the group stretches to fill its container's width with equal-width options. */
   public readonly fluid: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
     this._config.fluid,
@@ -108,6 +116,7 @@ export class ToggleGroup<T, V = unknown> extends SelectionGroup<T, V> {
       `${className}--${this.orientation()}`,
     ];
     if (this.fluid()) array.push(`${className}--fluid`);
+    if (this.rounded()) array.push(`${className}--rounded`);
     return array.concat(this.controlClasses());
   });
 

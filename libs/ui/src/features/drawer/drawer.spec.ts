@@ -49,6 +49,11 @@ class DrawerContentComponent {}
 class TitledContentComponent {}
 
 @Component({
+  template: '<h2>Filters</h2><button type="button">Clear all</button><p>Drawer content</p>',
+})
+class HeadedContentComponent {}
+
+@Component({
   imports: [DrawerSharedDirective],
   template: '<h2 tlsDrawerShared="title">Session</h2><p>Drawer content</p>',
 })
@@ -176,6 +181,20 @@ describe('DrawerService', () => {
 
       expect(drawerElement()?.getAttribute('aria-label')).toBe('Pick a day');
       expect(drawerElement()?.hasAttribute('aria-labelledby')).toBe(false);
+    });
+
+    it('starts focus on its heading when asked to', async () => {
+      service.open(HeadedContentComponent, { side: 'bottom', autoFocus: 'first-heading' });
+      await settle();
+
+      expect(document.activeElement).toBe(document.querySelector('tls-drawer h2'));
+    });
+
+    it('leaves its heading alone by default', async () => {
+      service.open(HeadedContentComponent, { side: 'bottom' });
+      await settle();
+
+      expect(document.activeElement).not.toBe(document.querySelector('tls-drawer h2'));
     });
 
     it('marks a drawer without a close button, so its header keeps only the gutter', () => {

@@ -1,5 +1,5 @@
 import { Directionality } from '@angular/cdk/bidi';
-import { Dialog as CdkDialog, DialogRef, DialogRole } from '@angular/cdk/dialog';
+import { AutoFocusTarget, Dialog as CdkDialog, DialogRef, DialogRole } from '@angular/cdk/dialog';
 import { Overlay, PositionStrategy } from '@angular/cdk/overlay';
 import { ComponentType } from '@angular/cdk/portal';
 import { inject, Injectable } from '@angular/core';
@@ -45,6 +45,14 @@ export interface DrawerOpenConfig<D = unknown> {
    * focus" would be the page itself.
    */
   restoreFocus?: HTMLElement | boolean;
+  /**
+   * Where focus goes as the drawer opens: its first tabbable element (the
+   * default), its first heading, the panel itself, or the element a selector
+   * names. Start on the heading where the first tabbable element is an action
+   * that discards something, such as one that clears what the drawer holds, so
+   * opening the drawer never leaves that action one keypress away.
+   */
+  autoFocus?: AutoFocusTarget | string;
   /**
    * Opens the drawer under a drag instead of by itself: it stays where it
    * starts until the caller feeds the drag through `DrawerRef.followOpenDrag`
@@ -131,6 +139,7 @@ export class DrawerService {
       disableClose: true,
       role: config?.role ?? 'dialog',
       restoreFocus: config?.restoreFocus ?? true,
+      autoFocus: config?.autoFocus ?? 'first-tabbable',
       ariaLabel: config?.ariaLabel ?? null,
       ariaLabelledBy: config?.ariaLabelledBy ?? null,
       ariaDescribedBy: config?.ariaDescribedBy ?? null,

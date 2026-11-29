@@ -8,6 +8,8 @@ export interface ToggleGroupConfig {
   orientation: orientation;
   multiple: boolean;
   unselectable: boolean;
+  /** Rounds the group's ends fully, into a pill, wherever its own `rounded` input is left unset. */
+  rounded: boolean;
   fluid: boolean;
 }
 
@@ -18,5 +20,6 @@ export const DEFAULT_TOGGLE_GROUP_CONFIG: ToggleGroupConfig = {
   orientation: 'horizontal',
   multiple: false,
   unselectable: false,
+  rounded: false,
   fluid: false,
 };

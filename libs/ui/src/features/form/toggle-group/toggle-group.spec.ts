@@ -160,6 +160,16 @@ describe('ToggleGroup', () => {
       expect(host().classList).toContain('tls-toggle-group--vertical');
       expect(host().classList).toContain('tls-toggle-group--fluid');
     });
+
+    it('keeps its treatment when rounded into a pill', async () => {
+      expect(host().classList).not.toContain('tls-toggle-group--rounded');
+
+      fixture.componentRef.setInput('rounded', true);
+      await fixture.whenStable();
+
+      expect(host().classList).toContain('tls-toggle-group--segmented');
+      expect(host().classList).toContain('tls-toggle-group--rounded');
+    });
   });
 
   describe('as a list', () => {
