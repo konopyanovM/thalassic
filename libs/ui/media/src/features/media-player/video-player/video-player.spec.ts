@@ -80,9 +80,29 @@ describe('VideoPlayer', () => {
     await fixture.whenStable();
     expect(poster()).toBeNull();
 
+    // Another source empties the element, even mid-playback, and has shown
+    // nothing of its own yet.
     fixture.componentInstance.source.set('other.mp4');
+    videoElement.dispatchEvent(new Event('emptied'));
     await fixture.whenStable();
     expect(poster()).not.toBeNull();
+  });
+
+  it('gives the poster way to the frame a seek lands on before any play', async () => {
+    const fixture = TestBed.createComponent(PosterHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const videoElement = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+
+    // The test DOM loads no media; the seek is reported as landing on data.
+    Object.defineProperty(videoElement, 'readyState', {
+      value: HTMLMediaElement.HAVE_CURRENT_DATA,
+      configurable: true,
+    });
+    videoElement.dispatchEvent(new Event('seeked'));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('img.poster')).toBeNull();
   });
 
   it('renders track elements from the captions input', async () => {

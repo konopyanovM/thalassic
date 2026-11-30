@@ -22,6 +22,7 @@ export class MediaController {
   private _media: HTMLMediaElement | null = null;
   private _detachRegistered = false;
   private readonly _playing = signal(false);
+  private readonly _hasShownFrame = signal(false);
   private readonly _currentTime = signal(0);
   private readonly _duration = signal(0);
   private readonly _buffered = signal<TimeRange[]>([]);
@@ -35,6 +36,13 @@ export class MediaController {
   private readonly _scrubTime = signal(0);
 
   public readonly playing: Signal<boolean> = this._playing.asReadonly();
+  /**
+   * Whether the current source has drawn a frame of its own, by playing or by
+   * a seek landing on data: before it has, a player shows its poster, which a
+   * request to play alone leaves in place while the first frame is fetched.
+   * Reset as the element empties for another source.
+   */
+  public readonly hasShownFrame: Signal<boolean> = this._hasShownFrame.asReadonly();
   public readonly currentTime: Signal<number> = computed(() =>
     this._scrubbing() ? this._scrubTime() : this._currentTime(),
   );
@@ -61,6 +69,7 @@ export class MediaController {
     });
     this._listen(media, 'seeked', () => {
       if (!this._scrubbing()) this._syncTime(media);
+      if (media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) this._hasShownFrame.set(true);
     });
     this._listen(media, 'durationchange', () => this._syncDuration(media));
     this._listen(media, 'loadedmetadata', () => {
@@ -78,8 +87,17 @@ export class MediaController {
     this._listen(media, 'canplay', () => {
       if (!this._playing()) this._state.set('ready');
     });
-    this._listen(media, 'playing', () => this._state.set('playing'));
-    this._listen(media, 'emptied', () => this._state.set('idle'));
+    this._listen(media, 'playing', () => {
+      this._state.set('playing');
+      this._hasShownFrame.set(true);
+    });
+    // A source swapped mid-playback empties the element without a pause, so
+    // it is not left reported as playing, nor as having shown a frame.
+    this._listen(media, 'emptied', () => {
+      this._state.set('idle');
+      this._playing.set(false);
+      this._hasShownFrame.set(false);
+    });
     this._listen(media, 'error', () => {
       this._error.set(media.error);
       this._state.set('error');
@@ -234,6 +252,12 @@ export class MediaController {
     if (!media.paused) {
       this._playing.set(true);
       this._state.set('playing');
+    }
+    if (
+      !media.paused ||
+      (media.currentTime > 0 && media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)
+    ) {
+      this._hasShownFrame.set(true);
     }
   }
 

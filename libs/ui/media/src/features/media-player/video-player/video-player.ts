@@ -125,27 +125,21 @@ export class VideoPlayer {
   private _hideTimer: ReturnType<typeof setTimeout> | null = null;
   private _seekFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
   private _skipInitialPlayingChange = true;
-  /**
-   * Whether the current source has shown a frame of playback, after which its
-   * poster gives way to it. Judged by frames rendering rather than by the
-   * request to play: in between, the media element would show its own poster
-   * attribute, framed as the video is, in place of a poster framed otherwise.
-   */
-  private readonly _hasStarted = signal(false);
 
   protected readonly labels = this._config.labels;
 
   // Computed
   protected readonly state: Signal<mediaState> = this._controller.state;
   /**
-   * The poster drawn over the video until the source first plays. An image of
-   * its own rather than the media element's `poster` attribute, which a browser
-   * fetches late and paints over a black frame meanwhile: an image already in
-   * the cache is in view the moment the player is.
+   * The poster drawn over the video until the source shows a frame of its own
+   * (`MediaController.hasShownFrame`). An image of its own rather than the
+   * media element's `poster` attribute, which a browser fetches late and paints
+   * over a black frame meanwhile: an image already in the cache is in view the
+   * moment the player is.
    */
   protected readonly shownPoster: Signal<string | null> = computed(() => {
     const poster = this.poster();
-    if (!poster || this._hasStarted()) return null;
+    if (!poster || this._controller.hasShownFrame()) return null;
     return poster;
   });
   protected readonly fullscreen: Signal<boolean> = this._fullscreenController.fullscreen;
@@ -190,8 +184,6 @@ export class VideoPlayer {
     effect(() => {
       if (!this._attached()) return;
       this._controller.setSource(this.source());
-      // A new source has not played yet, so its poster shows again.
-      this._hasStarted.set(false);
     });
     effect(() => {
       if (!this._attached()) return;
@@ -205,9 +197,6 @@ export class VideoPlayer {
         return;
       }
       this.playingChange.emit(playing);
-    });
-    effect(() => {
-      if (this._controller.state() === 'playing') this._hasStarted.set(true);
     });
     effect(() => {
       if (this._controller.state() === 'ended') this.ended.emit();
