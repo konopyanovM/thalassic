@@ -26,6 +26,20 @@
     object-fit: contain;
   }
 
+  // Framed as the video is by default, so nothing moves when playback takes
+  // its place; a poster of another shape than the footage can be set to fill
+  // the frame instead. It lets every press through to the video beneath.
+  .poster {
+    width: 100%;
+    height: 100%;
+
+    grid-area: 1 / 1;
+
+    object-fit: var(--tls-video-player-poster-fit, contain);
+
+    pointer-events: none;
+  }
+
   .loader {
     grid-area: 1 / 1;
 
@@ -70,6 +84,10 @@
     gap: var(--spacing-3);
   }
 
+  // The view-transition name is a hook, `none` unless set, for a page that
+  // carries the player between views and lets its controls leave and arrive on
+  // their own rather than travel with the picture: named at all times, every
+  // player on screen would be captured apart.
   .controls {
     position: relative;
 
@@ -82,6 +100,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--spacing-2);
+
+    view-transition-name: var(--tls-video-player-controls-transition-name, none);
 
     &__row {
       display: flex;
@@ -126,6 +146,12 @@
       transition:
         opacity var(--motion-fast) var(--motion-ease-out),
         visibility var(--motion-fast);
+
+      // Faded in as the player first appears, rather than popping in over the
+      // picture it arrives on.
+      @starting-style {
+        opacity: 0;
+      }
     }
   }
 }

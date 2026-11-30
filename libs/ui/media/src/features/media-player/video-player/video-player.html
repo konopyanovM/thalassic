@@ -20,6 +20,12 @@
   }
 </video>
 
+<!-- Decorative: the poster stands for the video it covers, which carries the
+     player's accessible name. -->
+@if (shownPoster(); as poster) {
+  <img class="poster" alt="" [src]="poster" />
+}
+
 @if (state() === 'loading') {
   <tls-loader class="loader" />
 }

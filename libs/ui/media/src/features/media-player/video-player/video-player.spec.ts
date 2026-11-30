@@ -47,7 +47,44 @@ const setup = async (): Promise<ComponentFixture<VideoPlayerHost>> => {
   return fixture;
 };
 
+@Component({
+  imports: [VideoPlayer],
+  template: '<tls-video-player [source]="source()" poster="poster.jpg" />',
+})
+class PosterHost {
+  public readonly source = signal('movie.mp4');
+}
+
 describe('VideoPlayer', () => {
+  it('draws the poster as an image until playback shows a frame, and again for a new source', async () => {
+    const fixture = TestBed.createComponent(PosterHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const poster = (): HTMLImageElement | null => fixture.nativeElement.querySelector('img.poster');
+    const videoElement = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+
+    const shown = poster();
+    if (shown === null) throw new Error('poster not drawn');
+    expect(shown.getAttribute('src')).toBe('poster.jpg');
+
+    // Asked to play, the video may still be fetching its first frame.
+    videoElement.dispatchEvent(new Event('play'));
+    await fixture.whenStable();
+    expect(poster()).not.toBeNull();
+
+    videoElement.dispatchEvent(new Event('playing'));
+    await fixture.whenStable();
+    expect(poster()).toBeNull();
+
+    videoElement.dispatchEvent(new Event('pause'));
+    await fixture.whenStable();
+    expect(poster()).toBeNull();
+
+    fixture.componentInstance.source.set('other.mp4');
+    await fixture.whenStable();
+    expect(poster()).not.toBeNull();
+  });
+
   it('renders track elements from the captions input', async () => {
     const fixture = await setup();
     const tracks = fixture.nativeElement.querySelectorAll('track');
