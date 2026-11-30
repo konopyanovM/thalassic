@@ -1,3 +1,19 @@
+## 22.28.1 (2026-11-30)
+
+### 🚀 Features
+
+- **form-control-group:** add a floating mode that frosts the field over content scrolling beneath it ([682a723](https://github.com/konopyanovM/thalassic/commit/682a723))
+- **video-player:** draw the poster as an image until playback shows a frame, with fit and controls transition hooks ([545d238](https://github.com/konopyanovM/thalassic/commit/545d238))
+
+### 🩹 Fixes
+
+- **media-player:** give the poster way to the first frame shown, seeks included, and reset on a new source ([77f7caa](https://github.com/konopyanovM/thalassic/commit/77f7caa))
+- **thalassic:** compile the app against the es2022 lib ([9a768e8](https://github.com/konopyanovM/thalassic/commit/9a768e8))
+
+### ❤️ Thank You
+
+- konopyanov
+
 ## 22.28.0 (2026-11-29)
 
 ### 🚀 Features
