@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router, RouterLink, UrlTree } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { Button } from './button';
 import { ButtonConfig, DEFAULT_BUTTON_CONFIG } from './button.config';
 import { BUTTON_CONFIG } from './button.token';
@@ -166,5 +168,78 @@ describe('Button shape', () => {
     expect(isRounded(close)).toBe(false);
     expect(isRounded(add)).toBe(true);
     expect(isRounded(save)).toBe(false);
+  });
+});
+
+@Component({
+  imports: [Button, RouterLink],
+  template: `<tls-button [routerLink]="target()">Back</tls-button>`,
+})
+class LinkHostComponent {
+  readonly target = signal<string | UrlTree>('/library');
+}
+
+/** A routed page whose link is written relative to its own route. */
+@Component({
+  imports: [Button, RouterLink],
+  template: `<tls-button routerLink="edit">Edit</tls-button>`,
+})
+class RelativeLinkPage {}
+
+describe('Button as a router link', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'items/:id', component: RelativeLinkPage }])],
+    }).compileComponents();
+  });
+
+  function href(root: HTMLElement): string | null {
+    const anchor = root.querySelector('a');
+    return anchor ? anchor.getAttribute('href') : null;
+  }
+
+  it('names the page its host link leads to', async () => {
+    const fixture = TestBed.createComponent(LinkHostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(href(fixture.nativeElement)).toBe('/library');
+  });
+
+  it('follows the host link to another page', async () => {
+    const fixture = TestBed.createComponent(LinkHostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.target.set('/library/item');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(href(fixture.nativeElement)).toBe('/library/item');
+  });
+
+  it('follows a host link given as an address already built, query included', async () => {
+    const fixture = TestBed.createComponent(LinkHostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.target.set(TestBed.inject(Router).parseUrl('/library?q=press'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(href(fixture.nativeElement)).toBe('/library?q=press');
+  });
+
+  it('follows a relative link as a navigation moves the route it is written against', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/items/1');
+    await harness.fixture.whenStable();
+
+    expect(href(harness.routeNativeElement as HTMLElement)).toBe('/items/1/edit');
+
+    await harness.navigateByUrl('/items/2');
+    await harness.fixture.whenStable();
+
+    expect(href(harness.routeNativeElement as HTMLElement)).toBe('/items/2/edit');
   });
 });

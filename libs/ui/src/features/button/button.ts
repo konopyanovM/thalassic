@@ -3,13 +3,17 @@ import {
   booleanAttribute,
   Component,
   computed,
+  DoCheck,
   inject,
   input,
   InputSignal,
   InputSignalWithTransform,
   Signal,
+  signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, UrlTree } from '@angular/router';
+import { filter } from 'rxjs';
 import { injectPopupAnnouncement, POPUP_TRIGGER_FORWARDED } from '../../abstract/popup-trigger';
 import { Loader } from '../loader';
 import { RippleDirective } from '../ripple';
@@ -27,7 +31,7 @@ import { buttonType } from './button.types';
   },
   styleUrl: './button.scss',
 })
-export class Button extends ButtonBase {
+export class Button extends ButtonBase implements DoCheck {
   // Injections
   private _routerLink = inject(RouterLink, { optional: true });
   private _router = inject(Router, { optional: true });
@@ -77,6 +81,14 @@ export class Button extends ButtonBase {
   public readonly href = input<string | null>(null);
   public readonly tabindex = input<string>('0');
 
+  // State
+  /**
+   * Where the host `routerLink` leads, as last read from it. The directive holds its target in
+   * a plain property, which no signal can follow, so the target is read again at each moment
+   * it can have changed and kept here for the anchor's `href` to follow.
+   */
+  private readonly _hostLinkTarget = signal<UrlTree | null>(null);
+
   // Computed
   protected isLink = computed<boolean>(() => Boolean(this._routerLink || this.href()));
 
@@ -91,12 +103,28 @@ export class Button extends ButtonBase {
     const explicitHref = this.href();
     if (explicitHref) return explicitHref;
 
-    const urlTree = this._routerLink?.urlTree;
+    const urlTree = this._hostLinkTarget();
     if (!urlTree || !this._router) return null;
 
     const serialized = this._router.serializeUrl(urlTree);
     return this._locationStrategy?.prepareExternalUrl(serialized) ?? serialized;
   });
+
+  constructor() {
+    super();
+
+    const router = this._router;
+    if (!this._routerLink || !router) return;
+
+    // A link written relative to its route resolves against the address, so a navigation
+    // alone can change where it leads, without any view being checked on the way.
+    router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this._readHostLinkTarget());
+  }
 
   // Protected methods
   /**
@@ -136,5 +164,23 @@ export class Button extends ButtonBase {
     }
 
     event.preventDefault();
+  }
+
+  // Private methods
+  /** Takes the host link's target as it stands; a target that has not changed is left alone. */
+  private _readHostLinkTarget(): void {
+    if (!this._routerLink) return;
+
+    this._hostLinkTarget.set(this._routerLink.urlTree);
+  }
+
+  // Lifecycle
+  /**
+   * Reads the host link's target on every check of the view holding the button — the moment a
+   * binding can have given the link another — so the anchor's `href` never names a page the
+   * click no longer leads to.
+   */
+  public ngDoCheck(): void {
+    this._readHostLinkTarget();
   }
 }
