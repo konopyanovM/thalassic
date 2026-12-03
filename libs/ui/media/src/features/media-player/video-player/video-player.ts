@@ -136,6 +136,13 @@ export class VideoPlayer {
    * media element's `poster` attribute, which a browser fetches late and paints
    * over a black frame meanwhile: an image already in the cache is in view the
    * moment the player is.
+   *
+   * The media element is given no poster beside it. An engine frames that one
+   * by its own rules, which `--tls-video-player-poster-fit` does not reach, and
+   * draws it wherever this image is not — for the frames before the image is
+   * painted, and in a snapshot taken of the player for a view transition — so
+   * a picture of another shape than the footage would be seen to change its
+   * framing there.
    */
   protected readonly shownPoster: Signal<string | null> = computed(() => {
     const poster = this.poster();

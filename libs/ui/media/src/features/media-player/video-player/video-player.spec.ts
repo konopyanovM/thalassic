@@ -88,6 +88,16 @@ describe('VideoPlayer', () => {
     expect(poster()).not.toBeNull();
   });
 
+  it('draws the poster once, leaving the video element without a poster of its own', async () => {
+    const fixture = TestBed.createComponent(PosterHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const videoElement = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+
+    expect(fixture.nativeElement.querySelectorAll('img.poster').length).toBe(1);
+    expect(videoElement.hasAttribute('poster')).toBe(false);
+  });
+
   it('gives the poster way to the frame a seek lands on before any play', async () => {
     const fixture = TestBed.createComponent(PosterHost);
     fixture.detectChanges();
