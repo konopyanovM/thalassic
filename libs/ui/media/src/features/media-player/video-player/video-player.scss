@@ -84,57 +84,32 @@
     gap: var(--spacing-3);
   }
 
+  // The layer every control is drawn in. It spans the picture, so its bars can
+  // sit at either block edge, and lets presses through to the video beneath;
+  // the bars take them back.
+  //
   // The view-transition name is a hook, `none` unless set, for a page that
   // carries the player between views and lets its controls leave and arrive on
   // their own rather than travel with the picture: named at all times, every
-  // player on screen would be captured apart.
-  .controls {
+  // player on screen would be captured apart. The layer carries it rather than
+  // its bars, since a name shared by two elements voids the transition.
+  .chrome {
     position: relative;
 
     grid-area: 1 / 1;
 
-    align-self: end;
-
-    padding: var(--spacing-3);
-
     display: flex;
     flex-direction: column;
-    gap: var(--spacing-2);
 
     view-transition-name: var(--tls-video-player-controls-transition-name, none);
 
-    &__row {
-      display: flex;
-      align-items: center;
-      gap: var(--spacing-2);
-    }
+    pointer-events: none;
 
-    // Same square geometry as the dedicated control components' buttons, so
-    // the bar's own buttons (picture in picture, fullscreen) share their
-    // footprint and plate shape.
-    &__button {
-      position: relative;
-
-      width: var(--tls-media-control-size, 36px);
-      height: var(--tls-media-control-size, 36px);
-
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-
-      border: none;
-
-      // No background declaration: the global reset already strips the UA
-      // button chrome, and declaring one here would out-specific the theme's
-      // plate (emulated-encapsulation attributes raise this rule above any
-      // theme selector).
-      color: inherit;
-
-      cursor: pointer;
-    }
-
-    &__spacer {
-      flex: 1 1 0;
+    // A component drawn in place of the bars fills the layer, the single cell
+    // of a grid stretching it over the whole picture, so it can place its own
+    // controls against any edge.
+    &--own {
+      display: grid;
     }
 
     &--hidden {
@@ -154,6 +129,50 @@
       }
     }
   }
+
+  .bar {
+    padding: var(--tls-media-controls-padding, var(--spacing-3));
+
+    display: flex;
+    align-items: center;
+    gap: var(--tls-media-controls-gap, var(--spacing-2));
+
+    pointer-events: auto;
+
+    &__row {
+      display: flex;
+      align-items: center;
+      gap: var(--tls-media-controls-gap, var(--spacing-2));
+    }
+
+    &__spacer {
+      flex: 1 1 0;
+    }
+
+    // Held to the bottom edge by its margin, with or without a bar above it.
+    &--bottom {
+      margin-block-start: auto;
+
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    // The scrubber runs flush with the picture's bottom and inline edges, so
+    // the bar gives up its own inset and the row of controls takes it instead.
+    // The gap keeps the controls clear of the scrubber's pointer surface: the
+    // 20px it reaches above its track, plus the 4px by which a 36px control
+    // overflows once its touch target is expanded to 44px.
+    &--edge {
+      padding: 0;
+
+      gap: var(--spacing-6);
+
+      .bar__row {
+        padding: var(--tls-media-controls-padding, var(--spacing-3));
+        padding-block-end: 0;
+      }
+    }
+  }
 }
 
 // Fullscreen must fill the screen exactly. Browsers differ in whether their UA
@@ -168,6 +187,12 @@
   aspect-ratio: auto;
 
   border-radius: 0;
+
+  // Filling the screen, the picture's bottom edge is the screen's, where a
+  // system gesture strip may lie; the scrubber is lifted clear of it.
+  .bar--edge {
+    padding-block-end: env(safe-area-inset-bottom);
+  }
 }
 
 @keyframes seek-feedback-leave {

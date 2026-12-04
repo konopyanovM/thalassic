@@ -1,4 +1,5 @@
 @use '../../../../../../../core/src/styles/tools' as mixins;
+@use '../control-button' as control;
 
 // The expanded slider carries its own inline margins (there is no host gap or
 // padding), so the collapsed control is exactly the square mute button — a
@@ -19,24 +20,7 @@
   align-items: center;
 
   .mute {
-    position: relative;
-
-    width: var(--tls-media-control-size, 36px);
-    height: var(--tls-media-control-size, 36px);
-
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    border: none;
-
-    // No background declaration: the global reset already strips the UA button
-    // chrome, and declaring one here would out-specific the theme's hover and
-    // active washes (emulated-encapsulation attributes raise this rule above
-    // any theme selector).
-    color: inherit;
-
-    cursor: pointer;
+    @include control.control-button;
   }
 
   // Collapsed by default on fine pointers: the slider slides out while the

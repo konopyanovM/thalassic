@@ -1,8 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { MenuActionItem, MenuItemDefinition } from '@thalassic/ui';
+import { Menu, MenuActionItem, MenuItemDefinition } from '@thalassic/ui';
 import { FakeMediaElement } from '../../fake-media-element';
+import { MediaChromeController } from '../../media-chrome-controller';
 import { MediaController } from '../../media-controller';
 import { DEFAULT_MEDIA_PLAYER_CONFIG, MediaPlayerConfig } from '../../media-player.config';
 import { MEDIA_PLAYER_CONFIG } from '../../media-player.token';
@@ -56,6 +57,29 @@ class SingleRateSettingsMenuHost {}
   template: '<tls-media-settings-menu />',
 })
 class LevelsSettingsMenuHost {}
+
+@Component({
+  selector: 'tls-held-chrome-settings-menu-host',
+  imports: [MediaSettingsMenu],
+  providers: [MediaController, MediaChromeController],
+  template: '<tls-media-settings-menu />',
+})
+class HeldChromeSettingsMenuHost {}
+
+/** Renders the settings menu beside a chrome controller and opens it through its trigger. */
+const setupOpenUnderChrome = (): {
+  fixture: ComponentFixture<HeldChromeSettingsMenuHost>;
+  chrome: MediaChromeController;
+} => {
+  const fixture = TestBed.createComponent(HeldChromeSettingsMenuHost);
+  const controller = fixture.debugElement.injector.get(MediaController);
+  controller.attach(new FakeMediaElement() as unknown as HTMLMediaElement);
+  fixture.detectChanges();
+  const chrome = fixture.debugElement.injector.get(MediaChromeController);
+  (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+  fixture.detectChanges();
+  return { fixture, chrome };
+};
 
 const setup = (): { fixture: ComponentFixture<SettingsMenuHost>; media: FakeMediaElement } => {
   const fixture = TestBed.createComponent(SettingsMenuHost);
@@ -127,14 +151,18 @@ describe('MediaSettingsMenu', () => {
     const media = new FakeMediaElement();
     controller.attach(media as unknown as HTMLMediaElement);
     fixture.detectChanges();
+    const host = fixture.nativeElement.querySelector('tls-media-settings-menu') as HTMLElement;
 
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    expect(host.classList).toContain('tls-media-settings-menu--empty');
   });
 
   it('renders a settings button when the default rate options include multiple choices', () => {
     const { fixture } = setup();
+    const host = fixture.nativeElement.querySelector('tls-media-settings-menu') as HTMLElement;
 
     expect(fixture.nativeElement.querySelector('button')).toBeTruthy();
+    expect(host.classList).not.toContain('tls-media-settings-menu--empty');
   });
 
   it('lists engine levels as disabled items and enables settings for levels alone', () => {
@@ -172,5 +200,25 @@ describe('MediaSettingsMenu', () => {
     fixture.detectChanges();
 
     expect(menu.open()).toBe(true);
+  });
+
+  it('holds the chrome while its menu is open and lets go when it closes', () => {
+    const { fixture, chrome } = setupOpenUnderChrome();
+    expect(chrome.held()).toBe(true);
+
+    const menu: Menu = fixture.debugElement.query(By.directive(Menu)).componentInstance;
+    menu.close();
+    fixture.detectChanges();
+
+    expect(chrome.held()).toBe(false);
+  });
+
+  it('lets go of the chrome when destroyed with its menu open', () => {
+    const { fixture, chrome } = setupOpenUnderChrome();
+    expect(chrome.held()).toBe(true);
+
+    fixture.destroy();
+
+    expect(chrome.held()).toBe(false);
   });
 });

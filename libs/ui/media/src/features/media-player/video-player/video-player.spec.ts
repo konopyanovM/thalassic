@@ -1,8 +1,18 @@
 import { Directionality } from '@angular/cdk/bidi';
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { ViewportService } from '@thalassic/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { MediaCaptionSource } from '../media-player.types';
+import {
+  DEFAULT_MEDIA_PLAYER_CONFIG,
+  DEFAULT_VIDEO_PLAYER_CONFIG,
+  MediaPlayerConfig,
+} from '../media-player.config';
+import { MEDIA_PLAYER_CONFIG } from '../media-player.token';
+import { AdaptiveVideoPlayerLayoutOverride, MediaCaptionSource } from '../media-player.types';
+import { MediaChromeController } from '../media-chrome-controller';
+import { FullscreenController } from '../fullscreen-controller';
+import { MediaPlayToggle, MediaScrubber } from '../index';
 import { MediaController } from '../media-controller';
 import { patchTextTracksEventTarget } from '../text-tracks-event-target.spec-helper';
 import { VideoPlayer } from './video-player';
@@ -54,6 +64,67 @@ const setup = async (): Promise<ComponentFixture<VideoPlayerHost>> => {
 class PosterHost {
   public readonly source = signal('movie.mp4');
 }
+
+@Component({
+  imports: [VideoPlayer],
+  template: '<tls-video-player source="movie.mp4" [layout]="layout()" />',
+})
+class LayoutHost {
+  public readonly layout = signal<AdaptiveVideoPlayerLayoutOverride | undefined>(undefined);
+}
+
+@Component({ selector: 'tls-own-control', template: '' })
+class OwnControl {
+  public readonly controller = inject(MediaController);
+}
+
+@Component({
+  selector: 'tls-own-chrome',
+  imports: [MediaPlayToggle, MediaScrubber],
+  template: '<tls-media-play-toggle /><tls-media-scrubber />',
+})
+class OwnChrome {
+  public readonly controller = inject(MediaController);
+  public readonly fullscreenController = inject(FullscreenController);
+  public readonly chromeController = inject(MediaChromeController);
+}
+
+/** Counts its own constructions, which a control that is kept rather than rebuilt goes through once. */
+@Component({ selector: 'tls-counted-control', template: '' })
+class CountedControl {
+  public static constructions = 0;
+
+  constructor() {
+    CountedControl.constructions += 1;
+  }
+}
+
+/** Renders a player under the given layout override, set before its first render. */
+const setupLayout = async (
+  layout: AdaptiveVideoPlayerLayoutOverride | undefined,
+): Promise<ComponentFixture<LayoutHost>> => {
+  const fixture = TestBed.createComponent(LayoutHost);
+  fixture.componentInstance.layout.set(layout);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  return fixture;
+};
+
+/** Tag names of the control hosts directly inside a bar or row, in DOM order, its spacer left out. */
+const controlTags = (container: Element | null): string[] => {
+  if (container === null) throw new Error('container not found');
+  return Array.from(container.children)
+    .filter(child => !child.classList.contains('bar__spacer'))
+    .map(child => child.tagName.toLowerCase());
+};
+
+/** Index of a bar's or row's spacer among its children: what precedes it sits at the start, what follows at the end. */
+const spacerIndex = (container: Element | null): number => {
+  if (container === null) throw new Error('container not found');
+  return Array.from(container.children).findIndex(child =>
+    child.classList.contains('bar__spacer'),
+  );
+};
 
 describe('VideoPlayer', () => {
   it('draws the poster as an image until playback shows a frame, and again for a new source', async () => {
@@ -158,10 +229,10 @@ describe('VideoPlayer', () => {
     root.dispatchEvent(new PointerEvent('pointermove'));
     vi.advanceTimersByTime(5000);
     fixture.detectChanges();
-    const controls = root.querySelector('.controls');
+    const controls = root.querySelector('.chrome');
     expect(controls).not.toBeNull();
     if (controls === null) throw new Error('controls not found');
-    expect(controls.classList.contains('controls--hidden')).toBe(false);
+    expect(controls.classList.contains('chrome--hidden')).toBe(false);
     vi.useRealTimers();
   });
 
@@ -179,11 +250,76 @@ describe('VideoPlayer', () => {
     vi.advanceTimersByTime(5000);
     fixture.detectChanges();
 
-    const controls = root.querySelector('.controls');
+    const controls = root.querySelector('.chrome');
     expect(controls).not.toBeNull();
     if (controls === null) throw new Error('controls not found');
-    expect(controls.classList.contains('controls--hidden')).toBe(true);
+    expect(controls.classList.contains('chrome--hidden')).toBe(true);
     vi.useRealTimers();
+  });
+
+  it('keeps the controls shown during playback while a control holds the chrome', async () => {
+    const fixture = await setup();
+    const root = fixture.nativeElement.querySelector('tls-video-player') as HTMLElement;
+    const videoElement = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    const chrome = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaChromeController);
+    // Focus inside the host would keep controls visible regardless of the hold.
+    root.blur();
+    vi.useFakeTimers();
+
+    const release = chrome.hold();
+    videoElement.dispatchEvent(new Event('play'));
+    videoElement.dispatchEvent(new Event('playing'));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(5000);
+    fixture.detectChanges();
+    expect(root.classList.contains('tls-video-player--controls-hidden')).toBe(false);
+
+    release();
+    fixture.detectChanges();
+    expect(root.classList.contains('tls-video-player--controls-hidden')).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('hides the controls during playback when the settings control has nothing to offer', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MEDIA_PLAYER_CONFIG,
+          useValue: {
+            ...DEFAULT_MEDIA_PLAYER_CONFIG,
+            // A single rate and no captions leave the settings control with nothing to offer.
+            rateOptions: [1],
+          } satisfies MediaPlayerConfig,
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PosterHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement.querySelector('tls-video-player') as HTMLElement;
+    const videoElement = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    root.blur();
+    vi.useFakeTimers();
+
+    videoElement.dispatchEvent(new Event('play'));
+    videoElement.dispatchEvent(new Event('playing'));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(5000);
+    fixture.detectChanges();
+
+    expect(root.classList.contains('tls-video-player--controls-hidden')).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('draws no top bar for picture in picture alone where the browser lacks it', async () => {
+    // This block declares no picture-in-picture support, as the test DOM has none.
+    const fixture = await setupLayout({ controls: { topEnd: ['pictureInPicture'] } });
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.bar--top')).toBeNull();
+    expect(root.querySelector('tls-media-picture-in-picture-toggle')).toBeNull();
   });
 
   it('shows an accumulating seek-feedback badge that clears after its window', async () => {
@@ -241,5 +377,326 @@ describe('VideoPlayer', () => {
     root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 
     expect(seekBy).toHaveBeenCalledWith(-5);
+  });
+});
+
+describe('VideoPlayer layout', () => {
+  // The test DOM implements neither fullscreen nor picture in picture, and a
+  // control whose feature is missing is left out of the layout; both are
+  // declared for this block so the controls under test are drawn.
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      value: () => Promise.resolve(),
+      configurable: true,
+    });
+    Object.defineProperty(HTMLVideoElement.prototype, 'requestPictureInPicture', {
+      value: () => Promise.resolve(),
+      configurable: true,
+    });
+  });
+
+  afterAll(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
+    Reflect.deleteProperty(HTMLVideoElement.prototype, 'requestPictureInPicture');
+  });
+
+  it('draws the default layout as one row of controls under the scrubber', async () => {
+    const fixture = await setupLayout(undefined);
+    const root = fixture.nativeElement as HTMLElement;
+    const bottom = root.querySelector('.bar--bottom');
+    const row = root.querySelector('.bar__row');
+
+    expect(root.querySelector('.bar--top')).toBeNull();
+    expect(controlTags(bottom)).toEqual(['tls-media-scrubber', 'div']);
+    expect(controlTags(row)).toEqual([
+      'tls-media-play-toggle',
+      'tls-media-volume-control',
+      'tls-media-time-display',
+      'tls-media-settings-menu',
+      'tls-media-picture-in-picture-toggle',
+      'tls-media-fullscreen-toggle',
+    ]);
+    expect(spacerIndex(row)).toBe(3);
+  });
+
+  it('places controls in the zones the layout input names', async () => {
+    const fixture = await setupLayout({
+      controls: { topEnd: ['settings'], bottomStart: ['play'] },
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    const top = root.querySelector('.bar--top');
+    const row = root.querySelector('.bar__row');
+
+    expect(controlTags(top)).toEqual(['tls-media-settings-menu']);
+    expect(spacerIndex(top)).toBe(0);
+    expect(controlTags(row)).toEqual(['tls-media-play-toggle']);
+    expect(spacerIndex(row)).toBe(1);
+  });
+
+  it('takes its layout from the config when the input is unset, and from the input over the config', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MEDIA_PLAYER_CONFIG,
+          useValue: {
+            ...DEFAULT_MEDIA_PLAYER_CONFIG,
+            video: {
+              ...DEFAULT_VIDEO_PLAYER_CONFIG,
+              controls: { topStart: ['time'], topEnd: [], bottomStart: [], bottomEnd: [] },
+            },
+          } satisfies MediaPlayerConfig,
+        },
+      ],
+    });
+    const fixture = await setupLayout(undefined);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(controlTags(root.querySelector('.bar--top'))).toEqual(['tls-media-time-display']);
+    expect(root.querySelector('.bar__row')).toBeNull();
+
+    fixture.componentInstance.layout.set({ controls: { bottomStart: ['play'] } });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(root.querySelector('.bar--top')).toBeNull();
+    expect(controlTags(root.querySelector('.bar__row'))).toEqual(['tls-media-play-toggle']);
+  });
+
+  it("draws an app's component in a zone and gives it the player's controller", async () => {
+    const fixture = await setupLayout({ controls: { bottomEnd: [OwnControl, 'fullscreen'] } });
+    const root = fixture.nativeElement as HTMLElement;
+    const player = fixture.debugElement.query(By.directive(VideoPlayer));
+    const ownControl = fixture.debugElement.query(By.directive(OwnControl));
+
+    expect(controlTags(root.querySelector('.bar__row'))).toEqual([
+      'tls-own-control',
+      'tls-media-fullscreen-toggle',
+    ]);
+    expect((ownControl.componentInstance as OwnControl).controller).toBe(
+      player.injector.get(MediaController),
+    );
+  });
+
+  it('builds a component once when a control placed before it only becomes available after the first render', async () => {
+    CountedControl.constructions = 0;
+    // Fullscreen support is detected when the player attaches to its video,
+    // after the first render, so the fullscreen control arrives second.
+    const fixture = await setupLayout({ controls: { bottomEnd: ['fullscreen', CountedControl] } });
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(controlTags(root.querySelector('.bar__row'))).toEqual([
+      'tls-media-fullscreen-toggle',
+      'tls-counted-control',
+    ]);
+    expect(CountedControl.constructions).toBe(1);
+  });
+
+  it('draws no top bar when its only control has nothing to offer', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MEDIA_PLAYER_CONFIG,
+          useValue: {
+            ...DEFAULT_MEDIA_PLAYER_CONFIG,
+            // A single rate and no captions leave the settings control with nothing to offer.
+            rateOptions: [1],
+          } satisfies MediaPlayerConfig,
+        },
+      ],
+    });
+    const fixture = await setupLayout({ controls: { topEnd: ['settings'], bottomStart: ['play'] } });
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.bar--top')).toBeNull();
+    expect(root.querySelector('tls-media-settings-menu')).toBeNull();
+  });
+
+  it('runs the scrubber along the bottom edge, after the controls, when the layout asks', async () => {
+    const fixture = await setupLayout({ scrubber: 'edge' });
+    const root = fixture.nativeElement as HTMLElement;
+    const bottom = root.querySelector('.bar--bottom');
+    if (bottom === null) throw new Error('bottom bar not found');
+    const scrubber = bottom.querySelector('tls-media-scrubber');
+    if (scrubber === null) throw new Error('scrubber not found');
+
+    expect(bottom.classList).toContain('bar--edge');
+    expect(controlTags(bottom)).toEqual(['div', 'tls-media-scrubber']);
+    expect(scrubber.classList).toContain('tls-media-scrubber--edge');
+  });
+
+  it('keeps the scrubber inset above the controls unless the layout asks for the edge', async () => {
+    const fixture = await setupLayout(undefined);
+    const root = fixture.nativeElement as HTMLElement;
+    const bottom = root.querySelector('.bar--bottom');
+    if (bottom === null) throw new Error('bottom bar not found');
+    const scrubber = bottom.querySelector('tls-media-scrubber');
+    if (scrubber === null) throw new Error('scrubber not found');
+
+    expect(bottom.classList).not.toContain('bar--edge');
+    expect(scrubber.classList).not.toContain('tls-media-scrubber--edge');
+  });
+
+  it('draws a control named twice in both places', async () => {
+    const fixture = await setupLayout({ controls: { topEnd: ['play'], bottomStart: ['play', 'play'] } });
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('tls-media-play-toggle').length).toBe(3);
+  });
+
+  it('keeps its scrubber and its keyboard shortcuts with every zone empty', async () => {
+    const fixture = await setupLayout({ controls: {} });
+    const root = fixture.nativeElement as HTMLElement;
+    const player = root.querySelector('tls-video-player') as HTMLElement;
+    const controller = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaController);
+    const toggle = vi.spyOn(controller, 'togglePlay');
+
+    expect(root.querySelector('.bar--top')).toBeNull();
+    expect(root.querySelector('.bar__row')).toBeNull();
+    expect(controlTags(root.querySelector('.bar--bottom'))).toEqual(['tls-media-scrubber']);
+
+    player.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+    expect(toggle).toHaveBeenCalled();
+  });
+
+  it("draws the layout's chrome component in place of the bars", async () => {
+    const fixture = await setupLayout({ chrome: OwnChrome });
+    const root = fixture.nativeElement as HTMLElement;
+    const chrome = root.querySelector('.chrome');
+    if (chrome === null) throw new Error('chrome layer not found');
+
+    expect(controlTags(chrome)).toEqual(['tls-own-chrome']);
+    expect(chrome.classList).toContain('chrome--own');
+    expect(root.querySelector('.bar')).toBeNull();
+    expect(root.querySelectorAll('tls-media-scrubber').length).toBe(1);
+    expect(root.querySelector('tls-own-chrome tls-media-scrubber')).not.toBeNull();
+  });
+
+  it("gives the chrome component the player's three controllers", async () => {
+    const fixture = await setupLayout({ chrome: OwnChrome });
+    const injector = fixture.debugElement.query(By.directive(VideoPlayer)).injector;
+    const ownChrome = fixture.debugElement.query(By.directive(OwnChrome))
+      .componentInstance as OwnChrome;
+
+    expect(ownChrome.controller).toBe(injector.get(MediaController));
+    expect(ownChrome.fullscreenController).toBe(injector.get(FullscreenController));
+    expect(ownChrome.chromeController).toBe(injector.get(MediaChromeController));
+  });
+
+  it('returns to the bars when the chrome component is taken away', async () => {
+    const fixture = await setupLayout({ chrome: OwnChrome });
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.componentInstance.layout.set({ chrome: null });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(root.querySelector('tls-own-chrome')).toBeNull();
+    expect((root.querySelector('.chrome') as HTMLElement).classList).not.toContain('chrome--own');
+    expect(root.querySelector('.bar--bottom')).not.toBeNull();
+  });
+
+  it('hides and holds an own chrome as it does the bars', async () => {
+    const fixture = await setupLayout({ chrome: OwnChrome });
+    const root = fixture.nativeElement as HTMLElement;
+    const player = root.querySelector('tls-video-player') as HTMLElement;
+    const layer = root.querySelector('.chrome') as HTMLElement;
+    const videoElement = root.querySelector('video') as HTMLVideoElement;
+    const ownChrome = fixture.debugElement.query(By.directive(OwnChrome))
+      .componentInstance as OwnChrome;
+    // Focus inside the host would keep the chrome shown regardless of the timer.
+    player.blur();
+    vi.useFakeTimers();
+
+    videoElement.dispatchEvent(new Event('play'));
+    videoElement.dispatchEvent(new Event('playing'));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(5000);
+    fixture.detectChanges();
+    expect(layer.classList).toContain('chrome--hidden');
+
+    const release = ownChrome.chromeController.hold();
+    fixture.detectChanges();
+    expect(layer.classList).not.toContain('chrome--hidden');
+
+    release();
+    vi.useRealTimers();
+  });
+});
+
+describe('VideoPlayer compact layout', () => {
+  /** Stands in for every `isBelow` query, since the test DOM cannot resize its viewport. */
+  const below = signal(false);
+
+  /** Configures the compact breakpoint and, unless told otherwise, a viewport reporting `below`. */
+  const configure = (compactBelow: 'sm' | null, withViewport = true): void => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MEDIA_PLAYER_CONFIG,
+          useValue: {
+            ...DEFAULT_MEDIA_PLAYER_CONFIG,
+            video: { ...DEFAULT_VIDEO_PLAYER_CONFIG, compactBelow },
+          } satisfies MediaPlayerConfig,
+        },
+        ...(withViewport
+          ? [{ provide: ViewportService, useValue: { isBelow: () => below } }]
+          : []),
+      ],
+    });
+  };
+
+  const rowTags = (fixture: ComponentFixture<LayoutHost>): string[] =>
+    controlTags((fixture.nativeElement as HTMLElement).querySelector('.bar__row'));
+
+  const WIDE_ROW = ['tls-media-play-toggle', 'tls-media-volume-control', 'tls-media-time-display', 'tls-media-settings-menu'];
+  const COMPACT_ROW = ['tls-media-play-toggle', 'tls-media-time-display', 'tls-media-settings-menu'];
+
+  beforeEach(() => below.set(false));
+
+  it('draws the wide layout above the compact breakpoint', async () => {
+    configure('sm');
+    const fixture = await setupLayout(undefined);
+
+    expect(rowTags(fixture)).toEqual(WIDE_ROW);
+  });
+
+  it('draws the compact layout at or below the breakpoint, and switches as the viewport crosses it', async () => {
+    configure('sm');
+    below.set(true);
+    const fixture = await setupLayout(undefined);
+    expect(rowTags(fixture)).toEqual(COMPACT_ROW);
+
+    below.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(rowTags(fixture)).toEqual(WIDE_ROW);
+  });
+
+  it('keeps the wide layout on a narrow viewport while no breakpoint is configured', async () => {
+    configure(null);
+    below.set(true);
+    const fixture = await setupLayout(undefined);
+
+    expect(rowTags(fixture)).toEqual(WIDE_ROW);
+  });
+
+  it('keeps the wide layout where the app provides no viewport', async () => {
+    configure('sm', false);
+    const fixture = await setupLayout(undefined);
+
+    expect(rowTags(fixture)).toEqual(WIDE_ROW);
+  });
+
+  it("applies a player's own compact override on a compact viewport", async () => {
+    configure('sm');
+    below.set(true);
+    const fixture = await setupLayout({ compact: { scrubber: 'edge', controls: { bottomStart: ['play'] } } });
+    const bottom = (fixture.nativeElement as HTMLElement).querySelector('.bar--bottom');
+    if (bottom === null) throw new Error('bottom bar not found');
+
+    expect(rowTags(fixture)).toEqual(['tls-media-play-toggle']);
+    expect(bottom.classList).toContain('bar--edge');
   });
 });

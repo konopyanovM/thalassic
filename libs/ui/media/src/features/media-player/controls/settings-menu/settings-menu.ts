@@ -1,8 +1,10 @@
-import { Component, computed, inject, Signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, Signal, viewChild } from '@angular/core';
 import { Icon, Menu, MenuActionItem, MenuItemDefinition, MenuTriggerDirective, systemIcon } from '@thalassic/ui';
+import { MediaChromeController } from '../../media-chrome-controller';
 import { MediaController } from '../../media-controller';
 import { MEDIA_PLAYER_CONFIG } from '../../media-player.token';
 import { MEDIA_SOURCE_ENGINE } from '../../media-source-engine';
+import { injectHasMediaSettings } from './inject-has-media-settings';
 
 /**
  * Gear-triggered popup assembling the player's configurable choices —
@@ -19,6 +21,7 @@ import { MEDIA_SOURCE_ENGINE } from '../../media-source-engine';
   styleUrl: './settings-menu.scss',
   host: {
     class: 'tls-media-settings-menu',
+    '[class.tls-media-settings-menu--empty]': '!hasSettings()',
   },
 })
 export class MediaSettingsMenu {
@@ -26,6 +29,8 @@ export class MediaSettingsMenu {
   private readonly _controller = inject(MediaController);
   private readonly _config = inject(MEDIA_PLAYER_CONFIG);
   private readonly _engine = inject(MEDIA_SOURCE_ENGINE, { optional: true });
+  /** Absent in a player whose chrome never hides, where there is nothing to hold. */
+  private readonly _mediaChromeController = inject(MediaChromeController, { optional: true });
 
   protected readonly labels = this._config.labels;
   protected readonly iconName: systemIcon = 'settings';
@@ -106,12 +111,7 @@ export class MediaSettingsMenu {
     ...this._levelItems(),
   ]);
 
-  protected readonly hasSettings: Signal<boolean> = computed(() => {
-    if (this._config.rateOptions.length > 1) return true;
-    if (this._controller.textTracks().length > 0) return true;
-    if (this._engine && this._engine.levels && this._engine.levels().length > 0) return true;
-    return false;
-  });
+  protected readonly hasSettings: Signal<boolean> = injectHasMediaSettings();
 
   /** Whether the popup is currently open, reflecting the underlying menu's overlay state. */
   public readonly open: Signal<boolean> = computed(() => {
@@ -119,4 +119,19 @@ export class MediaSettingsMenu {
     if (!menu) return false;
     return menu.isOpen();
   });
+
+  // constructor
+  /**
+   * Holds the player's chrome for as long as the menu is open: the trigger sits
+   * in the chrome, which must not fade out from under the popup it anchors.
+   */
+  constructor() {
+    // The cleanup runs on close and on destroy alike, so a menu destroyed
+    // while open does not leave its hold behind.
+    effect(onCleanup => {
+      if (!this._mediaChromeController) return;
+      if (!this.open()) return;
+      onCleanup(this._mediaChromeController.hold());
+    });
+  }
 }

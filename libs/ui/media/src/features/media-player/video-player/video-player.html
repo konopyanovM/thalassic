@@ -48,26 +48,39 @@
   </div>
 }
 
-<div class="controls" [class.controls--hidden]="controlsHidden()">
-  <tls-media-scrubber class="controls__scrubber" />
-  <div class="controls__row">
-    <tls-media-play-toggle />
-    <tls-media-volume-control />
-    <tls-media-time-display />
-    <span class="controls__spacer"></span>
-    <tls-media-settings-menu />
-    @if (pictureInPictureSupported()) {
-      <button type="button" class="controls__button" [attr.aria-label]="labels.pictureInPicture"
-        (click)="togglePictureInPicture()">
-        <tls-icon name="picture-in-picture" />
-      </button>
+<!-- One zone's controls, each created inside the player so it reaches the
+     player's controllers by injection. -->
+<ng-template #zone let-controls>
+  @for (control of controls; track control.key) {
+    <ng-container *ngComponentOutlet="control.component" />
+  }
+</ng-template>
+
+<div class="chrome" [class.chrome--own]="chrome() !== null" [class.chrome--hidden]="controlsHidden()">
+  @if (chrome(); as ownChrome) {
+    <ng-container *ngComponentOutlet="ownChrome" />
+  } @else {
+    @if (hasTopControls()) {
+      <div class="bar bar--top">
+        <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().topStart }" />
+        <span class="bar__spacer"></span>
+        <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().topEnd }" />
+      </div>
     }
-    @if (fullscreenSupported()) {
-      <button type="button" class="controls__button"
-        [attr.aria-label]="fullscreen() ? labels.exitFullscreen : labels.fullscreen"
-        (click)="toggleFullscreen()">
-        <tls-icon [name]="fullscreen() ? 'fullscreen-exit' : 'fullscreen'" />
-      </button>
-    }
-  </div>
+    <div class="bar bar--bottom" [class.bar--edge]="scrubberAtEdge()">
+      @if (!scrubberAtEdge()) {
+        <tls-media-scrubber />
+      }
+      @if (hasBottomControls()) {
+        <div class="bar__row">
+          <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().bottomStart }" />
+          <span class="bar__spacer"></span>
+          <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().bottomEnd }" />
+        </div>
+      }
+      @if (scrubberAtEdge()) {
+        <tls-media-scrubber edge />
+      }
+    </div>
+  }
 </div>

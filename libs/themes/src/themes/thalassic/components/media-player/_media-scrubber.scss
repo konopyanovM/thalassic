@@ -100,3 +100,40 @@
 :root[dir='rtl'] .tls-media-volume-control:focus-within .track__thumb {
   transform: translate(50%, -50%) scale(1);
 }
+
+// Run along an edge the scrubber has no thumb to show that it can be grabbed,
+// so the track itself thickens while hovered, focused or dragged. Scaled rather
+// than resized, so nothing laid out beside it moves.
+.tls-media-scrubber--edge {
+  .track {
+    @include mixins.motion {
+      transition: transform var(--motion-fast) var(--motion-ease-out);
+    }
+  }
+
+  @include mixins.hover-capable {
+    &:hover .track {
+      transform: scaleY(2);
+    }
+  }
+
+  &:focus-visible .track,
+  &.tls-media-scrubber--dragging .track {
+    transform: scaleY(2);
+  }
+
+  // A ring around the track itself would be cut by whatever clips the
+  // container at its edge, and drawn inward would cover the progress the track
+  // shows. The ring goes around the pointer surface instead, inward of its
+  // bounds: the band the scrubber answers in, tall enough for the ring's top
+  // and sides to stand clear of the track, which paints over its bottom side.
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::before {
+    @include mixins.focus-ring;
+
+    outline-offset: calc(-1 * var(--control-focus-ring-width));
+  }
+}

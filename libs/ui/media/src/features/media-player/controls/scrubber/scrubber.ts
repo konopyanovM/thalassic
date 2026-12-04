@@ -1,5 +1,14 @@
 import { Directionality } from '@angular/cdk/bidi';
-import { computed, Component, inject, Signal } from '@angular/core';
+import {
+  booleanAttribute,
+  computed,
+  Component,
+  inject,
+  input,
+  InputSignalWithTransform,
+  signal,
+  Signal,
+} from '@angular/core';
 import { MediaController } from '../../media-controller';
 import { MEDIA_PLAYER_CONFIG } from '../../media-player.token';
 
@@ -26,6 +35,8 @@ export const formatMediaTime = (totalSeconds: number): string => {
     role: 'slider',
     tabindex: '0',
     class: 'tls-media-scrubber',
+    '[class.tls-media-scrubber--edge]': 'edge()',
+    '[class.tls-media-scrubber--dragging]': 'dragging()',
     'aria-valuemin': '0',
     '[attr.aria-valuemax]': 'duration()',
     '[attr.aria-valuenow]': 'currentTime()',
@@ -46,8 +57,21 @@ export class MediaScrubber {
   private readonly _config = inject(MEDIA_PLAYER_CONFIG);
   private readonly _directionality = inject(Directionality);
 
+  // Inputs
+  /**
+   * Draws the scrubber for running flush along the bottom edge of its
+   * container: no rounding and no thumb, the track itself thickening upward
+   * under hover, focus and drag, and a pointer surface that reaches only above
+   * the track.
+   */
+  public readonly edge: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
+    false,
+    { transform: booleanAttribute },
+  );
+
   // State
-  private _dragging = false;
+  /** Whether a pointer is scrubbing; reflected on the host, which a captured pointer keeps marked after leaving it. */
+  protected readonly dragging = signal(false);
   private _pointerId: number | null = null;
 
   protected readonly labels = this._config.labels;
@@ -81,7 +105,7 @@ export class MediaScrubber {
     // never delivers a matching pointerup, which would strand the scrub lock
     // and freeze the displayed playhead.
     if (event.button !== 0) return;
-    this._dragging = true;
+    this.dragging.set(true);
     this._pointerId = event.pointerId;
     const host = event.currentTarget as HTMLElement;
     host.setPointerCapture(event.pointerId);
@@ -90,13 +114,13 @@ export class MediaScrubber {
   }
 
   protected onPointerMove(event: PointerEvent): void {
-    if (!this._dragging || event.pointerId !== this._pointerId) return;
+    if (!this.dragging() || event.pointerId !== this._pointerId) return;
     this._controller.scrubTo(this._timeFromPointer(event, event.currentTarget as HTMLElement));
   }
 
   protected onPointerUp(event: PointerEvent): void {
-    if (!this._dragging || event.pointerId !== this._pointerId) return;
-    this._dragging = false;
+    if (!this.dragging() || event.pointerId !== this._pointerId) return;
+    this.dragging.set(false);
     this._pointerId = null;
     (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
     this._controller.endScrub();
@@ -108,8 +132,8 @@ export class MediaScrubber {
    * committed as if the pointer had lifted there.
    */
   protected onPointerCancel(): void {
-    if (!this._dragging) return;
-    this._dragging = false;
+    if (!this.dragging()) return;
+    this.dragging.set(false);
     this._pointerId = null;
     this._controller.endScrub();
   }

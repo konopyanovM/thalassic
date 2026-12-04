@@ -1,0 +1,17 @@
+@use '../control-button' as control;
+
+// A real box (not `display: contents`) so the theme can paint a plate on the
+// host itself, clear of the inner button's own background reset.
+:host {
+  display: inline-flex;
+
+  // Where the feature is unavailable there is no button, and a host that kept
+  // its box would still claim a gap among its siblings.
+  &.tls-media-picture-in-picture-toggle--empty {
+    display: none;
+  }
+
+  .button {
+    @include control.control-button;
+  }
+}

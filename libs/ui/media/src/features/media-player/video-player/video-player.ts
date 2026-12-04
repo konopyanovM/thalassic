@@ -1,4 +1,5 @@
 import { Directionality } from '@angular/cdk/bidi';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   booleanAttribute,
@@ -14,19 +15,30 @@ import {
   output,
   Signal,
   signal,
+  Type,
   viewChild,
 } from '@angular/core';
+import { ViewportService } from '@thalassic/core';
 import { Icon, Loader, systemIcon } from '@thalassic/ui';
-import { MediaPlayToggle } from '../controls/play-toggle/play-toggle';
 import { MediaScrubber } from '../controls/scrubber/scrubber';
-import { MediaSettingsMenu } from '../controls/settings-menu/settings-menu';
-import { MediaTimeDisplay } from '../controls/time-display/time-display';
-import { MediaVolumeControl } from '../controls/volume-control/volume-control';
+import { injectHasMediaSettings } from '../controls/settings-menu/inject-has-media-settings';
 import { FullscreenController } from '../fullscreen-controller';
+import { MediaChromeController } from '../media-chrome-controller';
 import { MediaController } from '../media-controller';
 import { SEEK_FEEDBACK_DURATION, VOLUME_STEP } from '../media-player.constants';
 import { MEDIA_PLAYER_CONFIG } from '../media-player.token';
-import { MediaCaptionSource, mediaState } from '../media-player.types';
+import {
+  AdaptiveVideoPlayerLayoutOverride,
+  MediaCaptionSource,
+  mediaState,
+  VideoControl,
+  videoControlId,
+  videoControlZone,
+  VideoPlayerLayout,
+} from '../media-player.types';
+import { selectVideoPlayerLayout } from '../select-video-player-layout';
+import { VIDEO_CONTROL_COMPONENTS } from './video-player.constants';
+import { VideoZoneControl } from './video-player.types';
 
 /**
  * Video playback surface assembling the headless {@link MediaController} and
@@ -36,22 +48,15 @@ import { MediaCaptionSource, mediaState } from '../media-player.types';
  * shortcuts (space/k play, arrow seek/volume, m mute, f fullscreen, c
  * captions, Home/End) to controller calls. Controls fade out during playback
  * once the pointer has been idle for the configured delay, and reappear on
- * pointer activity, keyboard focus, or while the settings menu is open.
+ * pointer activity, keyboard focus, or while a control holds the chrome
+ * through the player's {@link MediaChromeController}.
  */
 @Component({
   selector: 'tls-video-player',
-  imports: [
-    Icon,
-    Loader,
-    MediaPlayToggle,
-    MediaScrubber,
-    MediaSettingsMenu,
-    MediaTimeDisplay,
-    MediaVolumeControl,
-  ],
+  imports: [Icon, Loader, MediaScrubber, NgComponentOutlet, NgTemplateOutlet],
   templateUrl: './video-player.html',
   styleUrl: './video-player.scss',
-  providers: [MediaController, FullscreenController],
+  providers: [MediaController, FullscreenController, MediaChromeController],
   host: {
     role: 'group',
     class: 'tls-video-player',
@@ -69,8 +74,15 @@ export class VideoPlayer {
   // Injections
   private readonly _controller = inject(MediaController);
   private readonly _fullscreenController = inject(FullscreenController);
+  /** Holds taken by controls that must stay reachable keep the chrome from hiding. */
+  private readonly _mediaChromeController = inject(MediaChromeController);
   private readonly _config = inject(MEDIA_PLAYER_CONFIG);
   private readonly _directionality = inject(Directionality);
+  /**
+   * Optional: only apps that call `provideViewport()` register it, and without
+   * it the compact layout simply stays off.
+   */
+  private readonly _viewportService = inject(ViewportService, { optional: true });
   private readonly _host = inject(ElementRef<HTMLElement>);
   private readonly _destroyRef = inject(DestroyRef);
 
@@ -106,6 +118,16 @@ export class VideoPlayer {
   public readonly preload: InputSignal<'none' | 'metadata' | 'auto'> = input<
     'none' | 'metadata' | 'auto'
   >(this._config.preload);
+  /**
+   * Arrangement of this player's controls, applied over the configured one: a
+   * part left out keeps the configured value, and `controls`, given at all,
+   * replaces the configured controls whole. It outranks the configured compact
+   * layout, and its own `compact` part says what differs for this player on a
+   * compact screen.
+   */
+  public readonly layout: InputSignal<AdaptiveVideoPlayerLayoutOverride | undefined> = input<
+    AdaptiveVideoPlayerLayoutOverride | undefined
+  >(undefined);
   public readonly ariaLabel = input<string | undefined>(undefined);
   public readonly ariaLabelledby = input<string | undefined>(undefined);
 
@@ -116,7 +138,6 @@ export class VideoPlayer {
 
   // State
   private readonly _videoElement = viewChild.required<ElementRef<HTMLVideoElement>>('videoElement');
-  private readonly _settingsMenu = viewChild(MediaSettingsMenu);
   private readonly _pointerIdle = signal(false);
   private readonly _focusWithin = signal(false);
   private readonly _attached = signal(false);
@@ -149,20 +170,41 @@ export class VideoPlayer {
     if (!poster || this._controller.hasShownFrame()) return null;
     return poster;
   });
-  protected readonly fullscreen: Signal<boolean> = this._fullscreenController.fullscreen;
-  protected readonly fullscreenSupported: Signal<boolean> =
-    this._fullscreenController.fullscreenSupported;
-  protected readonly pictureInPictureSupported: Signal<boolean> =
-    this._fullscreenController.pictureInPictureSupported;
-  private readonly _menuOpen: Signal<boolean> = computed(() => {
-    const menu = this._settingsMenu();
-    if (!menu) return false;
-    return menu.open();
+  /** The component drawn in place of the bars and the scrubber, `null` while the layout draws them. */
+  protected readonly chrome: Signal<Type<unknown> | null> = computed(() => this._layout().chrome);
+  /**
+   * The controls each zone draws, in order. A control the player ships is
+   * left out while it has nothing to offer, so a bar holding only such controls
+   * is known to be empty; a component of the consumer's own is always drawn,
+   * what it renders being its own business.
+   */
+  protected readonly zones: Signal<Record<videoControlZone, VideoZoneControl[]>> = computed(() => {
+    const controls = this._layout().controls;
+    return {
+      topStart: this._zoneControls(controls.topStart),
+      topEnd: this._zoneControls(controls.topEnd),
+      bottomStart: this._zoneControls(controls.bottomStart),
+      bottomEnd: this._zoneControls(controls.bottomEnd),
+    };
+  });
+  /** Whether the scrubber runs flush along the picture's bottom edge, beneath the controls. */
+  protected readonly scrubberAtEdge: Signal<boolean> = computed(
+    () => this._layout().scrubber === 'edge',
+  );
+  /** Whether either top zone draws a control; without one there is no top bar. */
+  protected readonly hasTopControls: Signal<boolean> = computed(() => {
+    const zones = this.zones();
+    return zones.topStart.length > 0 || zones.topEnd.length > 0;
+  });
+  /** Whether either bottom zone draws a control; without one the bottom bar holds the scrubber alone. */
+  protected readonly hasBottomControls: Signal<boolean> = computed(() => {
+    const zones = this.zones();
+    return zones.bottomStart.length > 0 || zones.bottomEnd.length > 0;
   });
   protected readonly controlsHidden: Signal<boolean> = computed(() => {
     if (!this._controller.playing()) return false;
     if (this._focusWithin()) return false;
-    if (this._menuOpen()) return false;
+    if (this._mediaChromeController.held()) return false;
     return this._pointerIdle();
   });
   protected readonly seekFeedbackText: Signal<string> = computed(() => {
@@ -177,6 +219,19 @@ export class VideoPlayer {
     const rtl = this._directionality.value === 'rtl';
     return forward !== rtl ? 'chevrons-right' : 'chevrons-left';
   });
+
+  /** Whether the settings control has anything to offer. */
+  private readonly _hasSettings: Signal<boolean> = injectHasMediaSettings();
+  /** Whether the viewport is at or below the configured compact breakpoint. */
+  private readonly _compact: Signal<boolean> = computed(() => {
+    const compactBelow = this._config.video.compactBelow;
+    if (compactBelow === null || !this._viewportService) return false;
+    return this._viewportService.isBelow(compactBelow)();
+  });
+  /** The layout drawn: the configured one with this player's override applied, in its compact form on a compact screen. */
+  private readonly _layout: Signal<VideoPlayerLayout> = computed(() =>
+    selectVideoPlayerLayout(this._config.video, this.layout(), this._compact()),
+  );
 
   // constructor
   constructor() {
@@ -287,14 +342,6 @@ export class VideoPlayer {
     this._controller.togglePlay();
   }
 
-  protected togglePictureInPicture(): void {
-    this._fullscreenController.togglePictureInPicture();
-  }
-
-  protected toggleFullscreen(): void {
-    this._fullscreenController.toggleFullscreen();
-  }
-
   protected retry(): void {
     this._controller.setSource(this.source());
     // A rejected play (autoplay policy or a still-broken source) leaves the
@@ -303,6 +350,37 @@ export class VideoPlayer {
   }
 
   // Private methods
+  /**
+   * The controls to draw for one zone's entries, in the order given, each keyed
+   * by its place among those entries rather than among the ones drawn.
+   */
+  private _zoneControls(controls: VideoControl[]): VideoZoneControl[] {
+    const zoneControls: VideoZoneControl[] = [];
+    controls.forEach((control, key) => {
+      if (typeof control !== 'string') {
+        zoneControls.push({ key, component: control });
+        return;
+      }
+      if (!this._hasSomethingToOffer(control)) return;
+      zoneControls.push({ key, component: VIDEO_CONTROL_COMPONENTS[control] });
+    });
+    return zoneControls;
+  }
+
+  /** Whether a control the player ships would draw anything at the moment. */
+  private _hasSomethingToOffer(control: videoControlId): boolean {
+    switch (control) {
+      case 'settings':
+        return this._hasSettings();
+      case 'pictureInPicture':
+        return this._fullscreenController.pictureInPictureSupported();
+      case 'fullscreen':
+        return this._fullscreenController.fullscreenSupported();
+      default:
+        return true;
+    }
+  }
+
   private _toggleCaptions(): void {
     const tracks = this._controller.textTracks();
     const activeTrack = tracks.find(track => track.active);

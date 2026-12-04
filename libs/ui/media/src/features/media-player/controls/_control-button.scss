@@ -1,0 +1,22 @@
+// The square button a single-action media control draws: a fixed footprint
+// read from `--tls-media-control-size`, with its glyph centred.
+@mixin control-button {
+  position: relative;
+
+  width: var(--tls-media-control-size, 36px);
+  height: var(--tls-media-control-size, 36px);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+
+  // No background declaration: the global reset already strips the UA button
+  // chrome, and declaring one here would out-specific the theme's hover and
+  // active washes (emulated-encapsulation attributes raise this rule above
+  // any theme selector).
+  color: inherit;
+
+  cursor: pointer;
+}

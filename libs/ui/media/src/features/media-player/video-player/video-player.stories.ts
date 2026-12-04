@@ -1,6 +1,111 @@
-import { componentWrapperDecorator, type Meta, type StoryObj } from '@storybook/angular';
+import { Component, inject } from '@angular/core';
+import {
+  applicationConfig,
+  componentWrapperDecorator,
+  type Meta,
+  type StoryObj,
+} from '@storybook/angular';
+import { provideViewport } from '@thalassic/core';
+import { Icon } from '@thalassic/ui';
+import { provideThalassicMediaConfig } from '../../../providers';
+import { MediaPlayToggle } from '../controls/play-toggle/play-toggle';
+import { MediaScrubber } from '../controls/scrubber/scrubber';
+import { MediaTimeDisplay } from '../controls/time-display/time-display';
+import { MediaController } from '../media-controller';
 import { MediaCaptionSource } from '../media-player.types';
 import { VideoPlayer } from './video-player';
+
+/** Seconds the story's own control moves the playhead back. */
+const REWIND_SECONDS = 10;
+
+/**
+ * A control of a consumer's own, drawn in a layout zone beside the player's:
+ * it reaches the player through the injected {@link MediaController}, and takes
+ * the footprint and plate of the controls around it from the `--tls-media-*`
+ * custom properties the theme sets on the player.
+ */
+@Component({
+  selector: 'tls-story-rewind-control',
+  imports: [Icon],
+  template: `
+    <button type="button" class="button" aria-label="Back 10 seconds" (click)="rewind()">
+      <tls-icon name="replay" />
+    </button>
+  `,
+  // Plain CSS: an inline style is not run through Sass, so rules stay flat.
+  styles: `
+    :host {
+      display: inline-flex;
+      border-radius: var(--tls-media-control-radius);
+      background-color: var(--tls-media-plate-color);
+    }
+
+    .button {
+      width: var(--tls-media-control-size);
+      height: var(--tls-media-control-size);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .tls-icon {
+      width: var(--tls-media-icon-size);
+      height: var(--tls-media-icon-size);
+    }
+  `,
+})
+class StoryRewindControl {
+  // Injections
+  private readonly _controller = inject(MediaController);
+
+  // Protected methods
+  protected rewind(): void {
+    this._controller.seekBy(-REWIND_SECONDS);
+  }
+}
+
+/**
+ * A whole chrome of a consumer's own, drawn in place of the player's bars and
+ * assembled from the player's control parts. It fills the layer the player
+ * gives it and keeps its one row at the bottom; the row takes pointer events
+ * back from the layer, which otherwise lets them through to the video.
+ */
+@Component({
+  selector: 'tls-story-chrome',
+  imports: [MediaPlayToggle, MediaScrubber, MediaTimeDisplay],
+  template: `
+    <div class="row">
+      <tls-media-play-toggle />
+      <tls-media-scrubber class="row__scrubber" />
+      <tls-media-time-display />
+    </div>
+  `,
+  // Plain CSS: an inline style is not run through Sass, so rules stay flat.
+  styles: `
+    :host {
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .row {
+      padding: var(--spacing-3);
+      display: flex;
+      flex: 1 1 0;
+      align-items: center;
+      gap: var(--spacing-3);
+      pointer-events: auto;
+    }
+
+    .row__scrubber {
+      flex: 1 1 0;
+    }
+  `,
+})
+class StoryChrome {}
 
 /**
  * Wikimedia's Big Buck Bunny 720p transcode: true 16:9 (fills the player frame
@@ -52,6 +157,7 @@ const meta: Meta<VideoPlayer> = {
     loop: false,
     muted: false,
     preload: 'metadata',
+    layout: undefined,
     ariaLabel: 'Big Buck Bunny',
   },
   argTypes: {
@@ -107,4 +213,72 @@ export const ErrorState: Story = {
  */
 export const RTL: Story = {
   parameters: { direction: 'rtl' },
+};
+
+/** The scrubber flush along the picture's bottom edge, beneath the controls. */
+export const EdgeScrubber: Story = {
+  args: {
+    layout: { scrubber: 'edge' },
+  },
+};
+
+/** Controls spread over the zones: settings alone in the top corner, the rest along the bottom. */
+export const SettingsInTopCorner: Story = {
+  args: {
+    layout: {
+      scrubber: 'edge',
+      controls: {
+        topEnd: ['settings'],
+        bottomStart: ['play', 'volume', 'time'],
+        bottomEnd: ['pictureInPicture', 'fullscreen'],
+      },
+    },
+  },
+};
+
+/** A zone holding a consumer's own component between two of the player's controls. */
+export const OwnControlInZone: Story = {
+  args: {
+    layout: {
+      controls: {
+        bottomStart: ['play', StoryRewindControl, 'volume', 'time'],
+        bottomEnd: ['settings', 'pictureInPicture', 'fullscreen'],
+      },
+    },
+  },
+};
+
+/** The player's bars replaced by a consumer's chrome component, built from the exported control parts. */
+export const OwnChrome: Story = {
+  args: {
+    layout: { chrome: StoryChrome },
+  },
+};
+
+/**
+ * One layout on a wide viewport and another at or below `sm`: the scrubber
+ * above every control when there is room, and along the edge beneath the few a
+ * narrow row holds. Narrow the viewport past the breakpoint to watch the player
+ * change over.
+ */
+export const CompactLayout: Story = {
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideViewport(),
+        provideThalassicMediaConfig({
+          video: {
+            compact: {
+              scrubber: 'edge',
+              controls: {
+                bottomStart: ['play', 'time'],
+                bottomEnd: ['settings', 'fullscreen'],
+              },
+            },
+            compactBelow: 'sm',
+          },
+        }),
+      ],
+    }),
+  ],
 };

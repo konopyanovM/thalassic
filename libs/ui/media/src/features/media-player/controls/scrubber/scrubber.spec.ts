@@ -1,5 +1,5 @@
 import { Directionality } from '@angular/cdk/bidi';
-import { Component } from '@angular/core';
+import { Component, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FakeMediaElement } from '../../fake-media-element';
 import { MediaController } from '../../media-controller';
@@ -12,8 +12,17 @@ import { formatMediaTime, MediaScrubber } from './scrubber';
 })
 class ScrubberHost {}
 
-const setup = (): { fixture: ComponentFixture<ScrubberHost>; media: FakeMediaElement } => {
-  const fixture = TestBed.createComponent(ScrubberHost);
+@Component({
+  imports: [MediaScrubber],
+  providers: [MediaController],
+  template: '<tls-media-scrubber edge />',
+})
+class EdgeScrubberHost {}
+
+const setup = (
+  host: Type<unknown> = ScrubberHost,
+): { fixture: ComponentFixture<unknown>; media: FakeMediaElement } => {
+  const fixture = TestBed.createComponent(host);
   const controller = fixture.debugElement.injector.get(MediaController);
   const media = new FakeMediaElement();
   controller.attach(media as unknown as HTMLMediaElement);
@@ -92,6 +101,73 @@ describe('MediaScrubber', () => {
     // forward key steps from the just-seeked 78 back to 83.
     slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(media.currentTime).toBe(83);
+  });
+});
+
+describe('MediaScrubber along an edge', () => {
+  /** The slider with a 100px-wide box and pointer capture stubbed, which the test DOM lacks. */
+  const sliderOf = (fixture: ComponentFixture<unknown>): HTMLElement => {
+    const slider = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="slider"]',
+    ) as HTMLElement;
+    slider.getBoundingClientRect = () => ({ left: 0, width: 100, right: 100 }) as DOMRect;
+    slider.setPointerCapture = () => undefined;
+    slider.releasePointerCapture = () => undefined;
+    return slider;
+  };
+
+  it('marks itself as running along an edge only when asked to', () => {
+    const edge = sliderOf(setup(EdgeScrubberHost).fixture);
+    expect(edge.classList).toContain('tls-media-scrubber--edge');
+
+    const inset = sliderOf(setup().fixture);
+    expect(inset.classList).not.toContain('tls-media-scrubber--edge');
+  });
+
+  it('marks itself while dragged, and lets go on release', () => {
+    const { fixture } = setup(EdgeScrubberHost);
+    const slider = sliderOf(fixture);
+
+    slider.dispatchEvent(new PointerEvent('pointerdown', { clientX: 50, pointerId: 1 }));
+    fixture.detectChanges();
+    expect(slider.classList).toContain('tls-media-scrubber--dragging');
+
+    slider.dispatchEvent(new PointerEvent('pointerup', { clientX: 50, pointerId: 1 }));
+    fixture.detectChanges();
+    expect(slider.classList).not.toContain('tls-media-scrubber--dragging');
+  });
+
+  it('lets go of the drag mark when the pointer is cancelled', () => {
+    const { fixture } = setup(EdgeScrubberHost);
+    const slider = sliderOf(fixture);
+
+    slider.dispatchEvent(new PointerEvent('pointerdown', { clientX: 50, pointerId: 1 }));
+    fixture.detectChanges();
+    slider.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }));
+    fixture.detectChanges();
+
+    expect(slider.classList).not.toContain('tls-media-scrubber--dragging');
+  });
+
+  it('seeks from the same pointer maths as an inset scrubber', () => {
+    const { fixture, media } = setup(EdgeScrubberHost);
+    const slider = sliderOf(fixture);
+
+    slider.dispatchEvent(new PointerEvent('pointerdown', { clientX: 75, pointerId: 1 }));
+    slider.dispatchEvent(new PointerEvent('pointerup', { clientX: 75, pointerId: 1 }));
+
+    expect(media.currentTime).toBeCloseTo(245 * 0.75, 0);
+  });
+
+  it('seeks from the inline end under a right-to-left direction', () => {
+    const { fixture, media } = setup(EdgeScrubberHost);
+    TestBed.inject(Directionality).valueSignal.set('rtl');
+    const slider = sliderOf(fixture);
+
+    slider.dispatchEvent(new PointerEvent('pointerdown', { clientX: 75, pointerId: 1 }));
+    slider.dispatchEvent(new PointerEvent('pointerup', { clientX: 75, pointerId: 1 }));
+
+    expect(media.currentTime).toBeCloseTo(245 * 0.25, 0);
   });
 });
 

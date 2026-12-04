@@ -1,0 +1,5 @@
+@if (supported()) {
+  <button type="button" class="button" [attr.aria-label]="label()" (click)="toggle()">
+    <tls-icon [name]="iconName()" />
+  </button>
+}

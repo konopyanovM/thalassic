@@ -3,6 +3,8 @@ import {
   DEFAULT_RATE_OPTIONS,
   DEFAULT_SEEK_STEP,
 } from './media-player.constants';
+import { breakpoint } from '@thalassic/core';
+import { VideoPlayerLayout, VideoPlayerLayoutOverride } from './media-player.types';
 
 /** Accessible names and visible copy of the player chrome, overridable for i18n. */
 export interface MediaPlayerLabels {
@@ -33,7 +35,70 @@ export interface MediaPlayerConfig {
   controlsHideDelay: number;
   preload: 'none' | 'metadata' | 'auto';
   labels: MediaPlayerLabels;
+  /** Arrangement of the video player's controls, overridable for one player through its `layout` input. */
+  video: VideoPlayerConfig;
 }
+
+/**
+ * The video player's arrangement at every screen size: the layout it takes by
+ * default, and what changes about it on a compact screen.
+ */
+export interface VideoPlayerConfig extends VideoPlayerLayout {
+  /**
+   * What changes at or below {@link compactBelow}, applied over the layout by
+   * the rules of any override. A narrow screen has no room for every control a
+   * wide one shows, and often keeps its scrubber elsewhere.
+   */
+  compact: VideoPlayerLayoutOverride;
+  /**
+   * Breakpoint at or below which {@link compact} applies. `null` keeps the one
+   * layout at every width. Takes effect only when the app provides the
+   * viewport (`provideViewport()`).
+   */
+  compactBelow: breakpoint | null;
+}
+
+/**
+ * The arrangement a video player takes when none is configured: the scrubber
+ * above one row of controls, playback and volume at its start and the display
+ * controls at its end.
+ */
+export const DEFAULT_VIDEO_PLAYER_LAYOUT: VideoPlayerLayout = {
+  /** Inset like the controls it sits above, with a thumb to grab. */
+  scrubber: 'above',
+  /** One row along the bottom; nothing over the top of the picture. */
+  controls: {
+    topStart: [],
+    topEnd: [],
+    /** What is watched and heard: playback, volume, position. */
+    bottomStart: ['play', 'volume', 'time'],
+    /** How it is shown: playback choices, then the two ways out of the page's frame. */
+    bottomEnd: ['settings', 'pictureInPicture', 'fullscreen'],
+  },
+  /** The player draws its own bars. */
+  chrome: null,
+};
+
+/**
+ * What a video player changes about its layout on a compact screen when
+ * nothing else is configured: the controls a narrow row has room for. Volume
+ * gives way first, a handheld device having its own volume keys, then picture
+ * in picture.
+ */
+export const DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT: VideoPlayerLayoutOverride = {
+  controls: {
+    bottomStart: ['play', 'time'],
+    bottomEnd: ['settings', 'fullscreen'],
+  },
+};
+
+/** The video player's configuration when none is given: one layout at every width. */
+export const DEFAULT_VIDEO_PLAYER_CONFIG: VideoPlayerConfig = {
+  ...DEFAULT_VIDEO_PLAYER_LAYOUT,
+  compact: DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT,
+  /** Off until an app names the width at which its layout turns compact. */
+  compactBelow: null,
+};
 
 export const DEFAULT_MEDIA_PLAYER_CONFIG: MediaPlayerConfig = {
   seekStep: DEFAULT_SEEK_STEP,
@@ -60,4 +125,5 @@ export const DEFAULT_MEDIA_PLAYER_CONFIG: MediaPlayerConfig = {
     errorMessage: 'The media could not be played.',
     retry: 'Retry',
   },
+  video: DEFAULT_VIDEO_PLAYER_CONFIG,
 };

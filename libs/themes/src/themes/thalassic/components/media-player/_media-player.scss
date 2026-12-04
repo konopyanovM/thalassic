@@ -2,6 +2,12 @@
   --tls-media-accent: var(--color-primary);
   --tls-media-scrim-opacity: 0.7;
   --tls-media-control-size: 36px;
+  --tls-media-control-radius: var(--radius-3xl);
+  --tls-media-plate-color: rgb(0 0 0 / 0.3);
+  --tls-media-icon-size: 20px;
+  --tls-media-primary-icon-size: 24px;
+  --tls-media-controls-padding: var(--spacing-3);
+  --tls-media-controls-gap: var(--spacing-2);
 
   border-radius: var(--radius-lg);
 
@@ -9,12 +15,22 @@
 
   color: white;
 
-  // Contrast scrim under the control bar: guarantees the 3:1 non-text minimum
-  // for controls over arbitrary footage. Contrast infrastructure, not motion —
-  // present at every motion level.
-  .controls {
+  // Contrast scrim under each bar of controls, darkest at the edge the bar
+  // sits on: guarantees the 3:1 non-text minimum for controls over arbitrary
+  // footage. Contrast infrastructure, not motion — present at every motion
+  // level. Reached through the player's own layer, so a bar a consumer's chrome
+  // draws under the same name is left to its own styling.
+  > .chrome > .bar--bottom {
     background: linear-gradient(
       to top,
+      rgb(0 0 0 / var(--tls-media-scrim-opacity)),
+      transparent
+    );
+  }
+
+  > .chrome > .bar--top {
+    background: linear-gradient(
+      to bottom,
       rgb(0 0 0 / var(--tls-media-scrim-opacity)),
       transparent
     );
@@ -29,6 +45,7 @@
 .tls-audio-player {
   --tls-media-accent: var(--color-primary);
   --tls-media-control-size: 36px;
+  --tls-media-icon-size: 20px;
 
   background-color: var(--color-surface-container);
 
