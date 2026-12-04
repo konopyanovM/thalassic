@@ -117,13 +117,6 @@ $wash-active: 20%;
       }
     }
   }
-
-  // The play toggle's glyph sizes above the other controls': it is the
-  // player's primary action.
-  .tls-media-play-toggle .tls-icon {
-    width: var(--tls-media-primary-icon-size);
-    height: var(--tls-media-primary-icon-size);
-  }
 }
 
 // The transient keyboard-seek badge shares the control plates' translucent
