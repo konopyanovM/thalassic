@@ -1,6 +1,7 @@
 import { Directionality } from '@angular/cdk/bidi';
-import { Component, Type } from '@angular/core';
+import { Component, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MotionService, motionLevel } from '@thalassic/core';
 import { FakeMediaElement } from '../../fake-media-element';
 import { MediaController } from '../../media-controller';
 import { formatMediaTime, MediaScrubber } from './scrubber';
@@ -168,6 +169,113 @@ describe('MediaScrubber along an edge', () => {
     slider.dispatchEvent(new PointerEvent('pointerup', { clientX: 75, pointerId: 1 }));
 
     expect(media.currentTime).toBeCloseTo(245 * 0.25, 0);
+  });
+});
+
+describe('MediaScrubber playhead', () => {
+  /** Stands in for the app's motion level, which the test DOM has no service for. */
+  const level = signal<motionLevel>('full');
+
+  /** The fraction of the track the scrubber paints as played, read off its host. */
+  const painted = (fixture: ComponentFixture<unknown>): number =>
+    Number(
+      (
+        (fixture.nativeElement as HTMLElement).querySelector('[role="slider"]') as HTMLElement
+      ).style.getPropertyValue('--tls-media-played'),
+    );
+
+  beforeEach(() => {
+    level.set('full');
+    TestBed.configureTestingModule({
+      providers: [{ provide: MotionService, useValue: { currentMotionLevel: level } }],
+    });
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('paints the played fraction as the time updates', () => {
+    const { fixture, media } = setup();
+    expect(painted(fixture)).toBeCloseTo(83 / 245, 5);
+
+    media.currentTime = 122.5;
+    media.fire('timeupdate');
+    fixture.detectChanges();
+
+    expect(painted(fixture)).toBeCloseTo(0.5, 5);
+  });
+
+  it('follows the playhead frame by frame during playback, between time updates', () => {
+    const { fixture, media } = setup();
+    media.play();
+    fixture.detectChanges();
+
+    // The element moves on without reporting it: no `timeupdate` is fired.
+    media.currentTime = 122.5;
+    vi.advanceTimersToNextFrame();
+    expect(painted(fixture)).toBeCloseTo(0.5, 5);
+
+    media.currentTime = 183.75;
+    vi.advanceTimersToNextFrame();
+    expect(painted(fixture)).toBeCloseTo(0.75, 5);
+  });
+
+  it('stays where the last time update left it while paused', () => {
+    const { fixture, media } = setup();
+    media.play();
+    fixture.detectChanges();
+    media.pause();
+    fixture.detectChanges();
+
+    media.currentTime = 122.5;
+    vi.advanceTimersToNextFrame();
+
+    expect(painted(fixture)).toBeCloseTo(83 / 245, 5);
+  });
+
+  it('steps with the time updates alone where motion is turned off', () => {
+    level.set('none');
+    const { fixture, media } = setup();
+    media.play();
+    fixture.detectChanges();
+
+    media.currentTime = 122.5;
+    vi.advanceTimersToNextFrame();
+    expect(painted(fixture)).toBeCloseTo(83 / 245, 5);
+
+    media.fire('timeupdate');
+    fixture.detectChanges();
+    expect(painted(fixture)).toBeCloseTo(0.5, 5);
+  });
+
+  it('shows the scrub position, not the playhead, while dragged during playback', () => {
+    const { fixture, media } = setup();
+    const slider = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="slider"]',
+    ) as HTMLElement;
+    slider.getBoundingClientRect = () => ({ left: 0, width: 100, right: 100 }) as DOMRect;
+    slider.setPointerCapture = () => undefined;
+    slider.releasePointerCapture = () => undefined;
+    media.play();
+    fixture.detectChanges();
+
+    slider.dispatchEvent(new PointerEvent('pointerdown', { clientX: 75, pointerId: 1 }));
+    fixture.detectChanges();
+    media.currentTime = 10;
+    vi.advanceTimersToNextFrame();
+
+    expect(painted(fixture)).toBeCloseTo(0.75, 5);
+  });
+
+  it('asks for no further frames once destroyed mid-playback', () => {
+    const { fixture, media } = setup();
+    media.play();
+    fixture.detectChanges();
+    expect(vi.getTimerCount()).toBe(1);
+
+    fixture.destroy();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

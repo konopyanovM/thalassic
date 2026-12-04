@@ -56,6 +56,38 @@ describe('MediaController read surface', () => {
     expect(controller.buffered()).toEqual([{ start: 0, end: 20 }]);
   });
 
+  it("reads the playhead from the element itself, ahead of the time signal's last update", () => {
+    const { controller, media } = createAttached();
+    media.currentTime = 12;
+    media.fire('timeupdate');
+
+    // The element moves on without reporting it.
+    media.currentTime = 12.4;
+
+    expect(controller.currentTime()).toBe(12);
+    expect(controller.position()).toBe(12.4);
+  });
+
+  it('reads the scrub position as the playhead while scrubbing', () => {
+    const { controller, media } = createAttached();
+    media.duration = 100;
+    media.fire('durationchange');
+    media.currentTime = 12;
+    media.fire('timeupdate');
+
+    controller.beginScrub();
+    controller.scrubTo(40);
+    media.currentTime = 12.4;
+
+    expect(controller.position()).toBe(40);
+  });
+
+  it('reads a playhead of zero before any element is attached', () => {
+    const controller = runInInjectionContext(TestBed.inject(Injector), () => new MediaController());
+
+    expect(controller.position()).toBe(0);
+  });
+
   it('derives the one-of-N media state', () => {
     const { controller, media } = createAttached();
     media.fire('waiting');

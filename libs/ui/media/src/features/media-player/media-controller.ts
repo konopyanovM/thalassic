@@ -127,6 +127,19 @@ export class MediaController {
     this.play().catch(() => undefined);
   }
 
+  /**
+   * The playhead in seconds, read from the element at the moment of the call.
+   * The `currentTime` signal follows the element's `timeupdate` events, a few
+   * a second, which is as often as text needs; this is for what is drawn frame
+   * by frame, and is not reactive. While a scrub is in progress it is the scrub
+   * position, as `currentTime` is.
+   */
+  public position(): number {
+    if (this._scrubbing()) return this._scrubTime();
+    if (!this._media) return 0;
+    return this._media.currentTime;
+  }
+
   public seek(seconds: number): void {
     const media = this._requireMedia();
     const clampedSeconds = this._clampTime(seconds);

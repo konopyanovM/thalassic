@@ -3,12 +3,17 @@ import {
   booleanAttribute,
   computed,
   Component,
+  effect,
+  ElementRef,
   inject,
   input,
   InputSignalWithTransform,
+  Renderer2,
+  RendererStyleFlags2,
   signal,
   Signal,
 } from '@angular/core';
+import { MotionService } from '@thalassic/core';
 import { MediaController } from '../../media-controller';
 import { MEDIA_PLAYER_CONFIG } from '../../media-player.token';
 
@@ -26,6 +31,11 @@ export const formatMediaTime = (totalSeconds: number): string => {
  * Playhead slider for a media player. Drives the attached {@link MediaController}'s
  * scrub lock while dragging so timeupdate events from playback do not fight the
  * thumb, and commits the seek on release.
+ *
+ * During playback the played length is drawn from the element's own position
+ * on every animation frame, so the playhead glides rather than stepping with
+ * the few time updates a second the element reports. The frames write the
+ * host's style directly and touch no signal, so they cost no change detection.
  */
 @Component({
   selector: 'tls-media-scrubber',
@@ -42,7 +52,6 @@ export const formatMediaTime = (totalSeconds: number): string => {
     '[attr.aria-valuenow]': 'currentTime()',
     '[attr.aria-valuetext]': 'valueText()',
     '[attr.aria-label]': 'labels.seek',
-    '[style.--tls-media-played]': 'playedFraction()',
     '[style.--tls-media-buffered]': 'bufferedFraction()',
     '(pointerdown)': 'onPointerDown($event)',
     '(pointermove)': 'onPointerMove($event)',
@@ -56,6 +65,13 @@ export class MediaScrubber {
   private readonly _controller = inject(MediaController);
   private readonly _config = inject(MEDIA_PLAYER_CONFIG);
   private readonly _directionality = inject(Directionality);
+  private readonly _elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly _renderer2 = inject(Renderer2);
+  /**
+   * Optional: only apps that provide motion register it, and without it the
+   * playhead glides as it would at the full motion level.
+   */
+  private readonly _motionService = inject(MotionService, { optional: true });
 
   // Inputs
   /**
@@ -87,17 +103,53 @@ export class MediaScrubber {
     () =>
       `${formatMediaTime(this.currentTime())} ${this.labels.timeSeparator} ${formatMediaTime(this.duration())}`,
   );
-  protected readonly playedFraction: Signal<number> = computed(() => {
-    const duration = this._controller.duration();
-    if (duration <= 0) return 0;
-    return this._controller.currentTime() / duration;
-  });
+  /** The share of the media played, as the playhead signal last reported it. */
+  protected readonly playedFraction: Signal<number> = computed(() =>
+    this._fractionOf(this._controller.currentTime()),
+  );
   protected readonly bufferedFraction: Signal<number> = computed(() => {
     const duration = this._controller.duration();
     const ranges = this._controller.buffered();
     if (duration <= 0 || ranges.length === 0) return 0;
     return ranges[ranges.length - 1].end / duration;
   });
+
+  /**
+   * Whether the playhead is drawn frame by frame: during playback, unless
+   * motion is turned off, in which case it steps with the time updates.
+   */
+  private readonly _gliding: Signal<boolean> = computed(() => {
+    if (!this._controller.playing()) return false;
+    if (!this._motionService) return true;
+    return this._motionService.currentMotionLevel() !== 'none';
+  });
+
+  // constructor
+  /**
+   * Keeps the played length drawn by one writer at a time: the playhead signal
+   * while it steps, the animation frames while it glides.
+   */
+  constructor() {
+    effect(() => {
+      const fraction = this.playedFraction();
+      // The frames draw a later position than the signal holds; painting the
+      // signal's over theirs would flick the playhead back.
+      if (this._gliding()) return;
+      this._paintPlayed(fraction);
+    });
+    // Playback only ever starts in a browser, so a frame is never asked for
+    // where there is none to ask for.
+    effect(onCleanup => {
+      if (!this._gliding()) return;
+      let frame = 0;
+      const paint = (): void => {
+        this._paintPlayed(this._fractionOf(this._controller.position()));
+        frame = requestAnimationFrame(paint);
+      };
+      frame = requestAnimationFrame(paint);
+      onCleanup(() => cancelAnimationFrame(frame));
+    });
+  }
 
   // Protected methods
   protected onPointerDown(event: PointerEvent): void {
@@ -152,6 +204,23 @@ export class MediaScrubber {
   }
 
   // Private methods
+  /** The share of the media's length a position in seconds stands for; zero while the length is unknown. */
+  private _fractionOf(seconds: number): number {
+    const duration = this._controller.duration();
+    if (duration <= 0) return 0;
+    return seconds / duration;
+  }
+
+  /** Writes the played share to the host, where the stylesheet sizes the fill and places the thumb from it. */
+  private _paintPlayed(fraction: number): void {
+    this._renderer2.setStyle(
+      this._elementRef.nativeElement,
+      '--tls-media-played',
+      String(fraction),
+      RendererStyleFlags2.DashCase,
+    );
+  }
+
   private _timeFromPointer(event: PointerEvent, host: HTMLElement): number {
     const rect = host.getBoundingClientRect();
     let fraction = (event.clientX - rect.left) / rect.width;
