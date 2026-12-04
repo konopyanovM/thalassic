@@ -1,5 +1,10 @@
 @use '../../mixins' as mixins;
 
+// How much of the control's own colour is laid over its surface while it is
+// hovered and while it is pressed.
+$wash-hover: 12%;
+$wash-active: 20%;
+
 // Icon buttons wired directly to native <button> markup rather than tls-button,
 // so the control bar keeps its compact geometry instead of the button
 // component's own sizing scale. `currentColor` drives hover/active so the same
@@ -28,12 +33,12 @@
 
   @include mixins.hover-capable {
     &:hover {
-      background-color: color-mix(in srgb, currentColor 12%, transparent);
+      background-color: color-mix(in srgb, currentColor $wash-hover, transparent);
     }
   }
 
   &:active {
-    background-color: color-mix(in srgb, currentColor 20%, transparent);
+    background-color: color-mix(in srgb, currentColor $wash-active, transparent);
   }
 
   &:focus-visible {
@@ -71,6 +76,45 @@
   .tls-media-picture-in-picture-toggle .button,
   .tls-media-fullscreen-toggle .button {
     border-radius: var(--tls-media-control-radius);
+  }
+
+  // The volume group is one control drawn as one pill, so it answers the
+  // pointer as one: the wash covers the whole pill, wherever in it the pointer
+  // is, and the mute button inside lays none of its own on top. Mixed into the
+  // plate rather than layered over it, which gives the same colour a wash over
+  // the plate would and leaves a single background to transition.
+  .tls-media-volume-control {
+    @include mixins.motion {
+      transition: background-color var(--motion-fast) var(--motion-ease-out);
+    }
+
+    @include mixins.hover-capable {
+      &:hover {
+        background-color: color-mix(in srgb, currentColor $wash-hover, var(--tls-media-plate-color));
+      }
+    }
+
+    // A drag holds the pointer captured wherever it roams, so the wash stays
+    // for as long as the slider is being moved, as the slider itself does.
+    &.tls-media-volume-control--dragging {
+      background-color: color-mix(in srgb, currentColor $wash-hover, var(--tls-media-plate-color));
+    }
+
+    &:has(.mute:active) {
+      background-color: color-mix(in srgb, currentColor $wash-active, var(--tls-media-plate-color));
+    }
+
+    .mute {
+      @include mixins.hover-capable {
+        &:hover {
+          background-color: transparent;
+        }
+      }
+
+      &:active {
+        background-color: transparent;
+      }
+    }
   }
 
   // The play toggle's glyph sizes above the other controls': it is the
