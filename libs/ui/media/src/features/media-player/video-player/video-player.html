@@ -69,7 +69,7 @@
     }
     <div class="bar bar--bottom" [class.bar--edge]="scrubberAtEdge()">
       @if (!scrubberAtEdge()) {
-        <tls-media-scrubber />
+        <tls-media-scrubber class="bar__scrubber" />
       }
       @if (hasBottomControls()) {
         <div class="bar__row">
@@ -79,7 +79,7 @@
         </div>
       }
       @if (scrubberAtEdge()) {
-        <tls-media-scrubber edge />
+        <tls-media-scrubber class="bar__scrubber" edge />
       }
     </div>
   }

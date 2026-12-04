@@ -13,12 +13,17 @@
   // total surface at the 24px WCAG 2.5.8 target-size floor. Vertical only —
   // the seek math reads the horizontal axis, so the extension never shifts
   // what a click resolves to.
+  //
+  // How far it reaches is read from `--tls-media-scrubber-reach-above` and
+  // `--tls-media-scrubber-reach-below`, so whatever lays the scrubber out can
+  // give it more of the room it knows to be free: only the layout knows what
+  // sits beside the track.
   &::before {
     content: '';
 
     position: absolute;
-    inset-block-start: calc(-1 * var(--spacing-4));
-    inset-block-end: calc(-1 * var(--spacing-1));
+    inset-block-start: calc(-1 * var(--tls-media-scrubber-reach-above, var(--spacing-4)));
+    inset-block-end: calc(-1 * var(--tls-media-scrubber-reach-below, var(--spacing-1)));
     inset-inline: 0;
   }
 
@@ -26,7 +31,7 @@
   // whole of the 24px surface lies on the side away from the edge, and whatever
   // sits there keeps that much clear of the track.
   &.tls-media-scrubber--edge::before {
-    inset-block-start: calc(-1 * var(--spacing-5));
+    inset-block-start: calc(-1 * var(--tls-media-scrubber-reach-above, var(--spacing-5)));
     inset-block-end: 0;
   }
 

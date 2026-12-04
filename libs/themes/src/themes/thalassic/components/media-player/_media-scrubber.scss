@@ -101,6 +101,44 @@
   transform: translate(50%, -50%) scale(1);
 }
 
+// The seek track thickens while it is hovered, focused or dragged, so the
+// line under the pointer reads as the thing to grab. The added height is taken
+// back by an equal negative margin on either side, so the track grows about
+// its own centre and nothing laid out beside it moves; the thumb, placed at the
+// track's middle, stays where it is. The edge scrubber thickens its own way.
+.tls-media-scrubber {
+  --tls-media-scrubber-active-height: 6px;
+}
+
+@mixin track-reached {
+  height: var(--tls-media-scrubber-active-height);
+
+  margin-block: calc(
+    (var(--tls-media-scrubber-height) - var(--tls-media-scrubber-active-height)) / 2
+  );
+}
+
+.tls-media-scrubber:not(.tls-media-scrubber--edge) {
+  .track {
+    @include mixins.motion {
+      transition:
+        height var(--motion-fast) var(--motion-ease-out),
+        margin-block var(--motion-fast) var(--motion-ease-out);
+    }
+  }
+
+  @include mixins.hover-capable {
+    &:hover .track {
+      @include track-reached;
+    }
+  }
+
+  &:focus-visible .track,
+  &.tls-media-scrubber--dragging .track {
+    @include track-reached;
+  }
+}
+
 // Run along an edge the scrubber has no thumb to show that it can be grabbed,
 // so the track itself thickens while hovered, focused or dragged. Scaled rather
 // than resized, so nothing laid out beside it moves.

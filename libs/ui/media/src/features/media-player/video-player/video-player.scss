@@ -175,6 +175,35 @@
   }
 }
 
+// Where touch targets are expanded, the scrubber's pointer surface grows to
+// the touch target's full height on a coarse pointer. The room comes from the
+// side the layout keeps free. Above the controls, the surface stops a little
+// short of them beneath, as ever, and takes the rest from the picture above.
+// Along the edge it can only reach upward, so the controls stand further off:
+// the surface's reach, plus the little by which a control's own expanded
+// target overflows it.
+:host-context([data-touch-targets='expanded']) {
+  @media (pointer: coarse) {
+    .bar__scrubber {
+      --tls-media-scrubber-reach-above: calc(
+        var(--control-touch-target, 44px) - var(--tls-media-scrubber-height, 4px) - var(--spacing-1)
+      );
+    }
+
+    .bar--edge {
+      gap: calc(
+        var(--control-touch-target, 44px) - var(--tls-media-scrubber-height, 4px) + var(--spacing-1)
+      );
+
+      .bar__scrubber {
+        --tls-media-scrubber-reach-above: calc(
+          var(--control-touch-target, 44px) - var(--tls-media-scrubber-height, 4px)
+        );
+      }
+    }
+  }
+}
+
 // Fullscreen must fill the screen exactly. Browsers differ in whether their UA
 // fullscreen stylesheet forces the element's dimensions; where it does not,
 // the aspect ratio would derive the height from the screen width and overflow
