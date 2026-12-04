@@ -637,7 +637,11 @@ describe('VideoPlayer compact layout', () => {
           provide: MEDIA_PLAYER_CONFIG,
           useValue: {
             ...DEFAULT_MEDIA_PLAYER_CONFIG,
-            video: { ...DEFAULT_VIDEO_PLAYER_CONFIG, compactBelow },
+            video: {
+              ...DEFAULT_VIDEO_PLAYER_CONFIG,
+              compact: { controls: { bottomStart: ['play', 'time'], bottomEnd: ['settings'] } },
+              compactBelow,
+            },
           } satisfies MediaPlayerConfig,
         },
         ...(withViewport

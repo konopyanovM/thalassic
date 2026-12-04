@@ -23,10 +23,9 @@
     @include control.control-button;
   }
 
-  // Collapsed by default on fine pointers: the slider slides out while the
-  // control is hovered, holds focus, or is mid-drag (a captured pointer can
-  // roam outside the host, so hover alone cannot hold it open). Coarse
-  // pointers have no hover to reveal with, so the slider stays expanded.
+  // Collapsed by default: the slider slides out while the control is hovered,
+  // holds focus, or is mid-drag (a captured pointer can roam outside the host,
+  // so hover alone cannot hold it open).
   .track {
     position: relative;
 
@@ -63,8 +62,13 @@
         opacity var(--motion-fast) var(--motion-ease-out);
     }
 
+    // A touch device sets its volume with its own keys, and some let a page
+    // set none at all, so there the control is the mute button alone, as media
+    // players on those devices are. Removed rather than collapsed: focus, which
+    // a tap gives the mute button, must not slide a slider out either, and a
+    // slider that cannot be seen must not be reachable.
     @media (pointer: coarse) {
-      @include track-expanded;
+      display: none;
     }
 
     // The fill is clipped to the track's rounded shape by this wrapper; the

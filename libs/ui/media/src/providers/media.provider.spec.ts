@@ -46,6 +46,13 @@ describe('provideThalassicMediaConfig', () => {
     expect(config.video.compact).toEqual(DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT);
   });
 
+  it('keeps the volume control in the default compact layout and leaves picture in picture out', () => {
+    expect(DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT.controls).toEqual({
+      bottomStart: ['play', 'volume', 'time'],
+      bottomEnd: ['settings', 'fullscreen'],
+    });
+  });
+
   it("takes a compact layout and its breakpoint, the layout replacing the default's whole", () => {
     TestBed.configureTestingModule({
       providers: [

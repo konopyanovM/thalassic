@@ -11,10 +11,10 @@ import { MEDIA_PLAYER_CONFIG } from '../../media-player.token';
  * through the attached {@link MediaController}; horizontal arrow keys are
  * direction-resolved so "increase" always points toward higher volume.
  *
- * On fine pointers the slider stays collapsed until the control is hovered or
- * holds focus; the drag modifier keeps it out while a captured pointer roams
- * beyond the host. Coarse pointers have no hover, so there the slider is
- * always expanded.
+ * The slider stays collapsed until the control is hovered or holds focus; the
+ * drag modifier keeps it out while a captured pointer roams beyond the host.
+ * On a coarse pointer there is no slider at all, only the mute button: a touch
+ * device sets its volume with its own keys.
  */
 @Component({
   selector: 'tls-media-volume-control',

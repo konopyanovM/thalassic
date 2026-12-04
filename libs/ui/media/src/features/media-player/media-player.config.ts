@@ -81,13 +81,13 @@ export const DEFAULT_VIDEO_PLAYER_LAYOUT: VideoPlayerLayout = {
 
 /**
  * What a video player changes about its layout on a compact screen when
- * nothing else is configured: the controls a narrow row has room for. Volume
- * gives way first, a handheld device having its own volume keys, then picture
- * in picture.
+ * nothing else is configured: the controls a narrow row has room for, picture
+ * in picture giving way. Volume stays: on a touch device it is the mute button
+ * alone, which a narrow row holds and a muted video needs.
  */
 export const DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT: VideoPlayerLayoutOverride = {
   controls: {
-    bottomStart: ['play', 'time'],
+    bottomStart: ['play', 'volume', 'time'],
     bottomEnd: ['settings', 'fullscreen'],
   },
 };

@@ -54,9 +54,10 @@ $wash-active: 20%;
 // is the host's background and the interaction wash the inner button's, so the
 // two composite rather than replace each other.
 //
-// The volume group has no padding: at rest it collapses to exactly the square
-// mute button, which the rounding renders as a 1:1 circle, and the slider's
-// own expanded margins provide the breathing room once it slides out.
+// The volume group has no padding: at rest, and always on a touch device, it
+// is exactly the square mute button, which the rounding renders as a 1:1
+// circle, and the slider's own expanded margins provide the breathing room
+// once it slides out.
 .tls-video-player {
   .tls-media-play-toggle,
   .tls-media-volume-control,

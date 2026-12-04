@@ -271,7 +271,7 @@ export const CompactLayout: Story = {
             compact: {
               scrubber: 'edge',
               controls: {
-                bottomStart: ['play', 'time'],
+                bottomStart: ['play', 'volume', 'time'],
                 bottomEnd: ['settings', 'fullscreen'],
               },
             },
