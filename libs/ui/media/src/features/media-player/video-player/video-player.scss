@@ -57,6 +57,13 @@
     object-fit: var(--tls-video-player-poster-fit, contain);
 
     pointer-events: none;
+
+    // A poster of nearly the frame's shape fills it whatever fit it is given,
+    // as footage of nearly that shape does: the two are usually the same
+    // picture, and framed apart the frame would jump as playback begins.
+    &--fill {
+      object-fit: cover;
+    }
   }
 
   .loader {
@@ -120,8 +127,8 @@
     display: flex;
     flex-direction: column;
 
-    // Handed on to the bars, whose scrims are rounded at the picture's corners
-    // by it now that nothing clips the layer.
+    // Handed on to the bars, which round their scrims at the picture's corners
+    // by it, the layer itself clipping nothing.
     border-radius: inherit;
 
     view-transition-name: var(--tls-video-player-controls-transition-name, none);

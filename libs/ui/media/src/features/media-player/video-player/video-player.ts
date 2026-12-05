@@ -1,6 +1,7 @@
 import { InputModalityDetector } from '@angular/cdk/a11y';
 import { Directionality } from '@angular/cdk/bidi';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   booleanAttribute,
@@ -76,6 +77,7 @@ import { VideoZoneControl } from './video-player.types';
     '(pointermove)': 'onPointerActivity()',
     '(pointerdown)': 'onPointerDown($event)',
     '(pointerleave)': 'onPointerLeave($event)',
+    '(pointercancel)': 'onPointerCancel()',
     '(focusin)': 'onFocusIn()',
     '(focusout)': 'onFocusOut($event)',
   },
@@ -97,6 +99,7 @@ export class VideoPlayer {
   private readonly _viewportService = inject(ViewportService, { optional: true });
   private readonly _host = inject(ElementRef<HTMLElement>);
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _document = inject(DOCUMENT);
 
   // Inputs
   public readonly source: InputSignal<string> = input.required<string>();
@@ -154,6 +157,8 @@ export class VideoPlayer {
   private readonly _picture = viewChild.required<ElementRef<HTMLElement>>('picture');
   /** The frame's shape, its width over its height, as last laid out; null until it has been, or where it has no size. */
   private readonly _frameAspectRatio = signal<number | null>(null);
+  /** The poster's own shape, read as it loads; null until then. */
+  private readonly _posterAspectRatio = signal<number | null>(null);
   private readonly _pointerIdle = signal(false);
   /**
    * Whether focus is inside the player and the keyboard put it there. Focus a
@@ -221,6 +226,14 @@ export class VideoPlayer {
       this._config.video.fillTolerance,
     ),
   );
+  /** Whether the poster fills its frame by the rule the footage does, whatever fit it is given otherwise. */
+  protected readonly posterFillsFrame: Signal<boolean> = computed(() =>
+    fillsFrame(
+      this._posterAspectRatio(),
+      this._frameAspectRatio(),
+      this._config.video.fillTolerance,
+    ),
+  );
   /** The component drawn in place of the bars and the scrubber, `null` while the layout draws them. */
   protected readonly chrome: Signal<Type<unknown> | null> = computed(() => this._layout().chrome);
   /**
@@ -252,6 +265,17 @@ export class VideoPlayer {
   protected readonly hasCenterControls: Signal<boolean> = computed(
     () => this.zones().center.length > 0,
   );
+  /**
+   * Whether the centre group is drawn. It gives the middle of the picture up
+   * to the spinner while the media loads and to the error panel when it fails:
+   * both are drawn there, and under a centre control the panel's retry button
+   * could not be pressed.
+   */
+  protected readonly centerShown: Signal<boolean> = computed(() => {
+    if (!this.hasCenterControls()) return false;
+    const state = this.state();
+    return state !== 'loading' && state !== 'error';
+  });
   /** Whether either bottom zone draws a control; without one the bottom bar holds the scrubber alone. */
   protected readonly hasBottomControls: Signal<boolean> = computed(() => {
     const zones = this.zones();
@@ -293,6 +317,17 @@ export class VideoPlayer {
       this._fullscreenController.attach(this._host.nativeElement, videoElement);
       this._attached.set(true);
       this._observeFrame();
+      this._swallowRevealingClick();
+    });
+    // A control a press left focused goes with the controls when they fade,
+    // and the browser then hands focus to the document, where the player's
+    // shortcuts no longer reach it. Focus goes to the player itself instead.
+    effect(() => {
+      if (!this.controlsHidden()) return;
+      const host = this._host.nativeElement;
+      const active = this._document.activeElement;
+      if (active === null || active === host || !host.contains(active)) return;
+      host.focus({ preventScroll: true });
     });
     // Re-runs whenever `source` (or `title`) changes after attach — not just once
     // at startup — so swapping either input mid-lifetime reaches the media element.
@@ -336,9 +371,13 @@ export class VideoPlayer {
   // Protected methods
   protected onKeydown(event: KeyboardEvent): void {
     if (event.target !== this._host.nativeElement) return;
+    // A key held with Ctrl, Cmd or Alt is the browser's or the system's
+    // shortcut, not the player's.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const step = this._config.seekStep;
     const rtl = this._directionality.value === 'rtl';
-    switch (event.key) {
+    // Letters are matched in lower case, so Caps Lock and Shift change nothing.
+    switch (event.key.length === 1 ? event.key.toLowerCase() : event.key) {
       case ' ':
       case 'k':
         this._controller.togglePlay();
@@ -395,6 +434,15 @@ export class VideoPlayer {
   }
 
   /**
+   * A press the browser takes over, as a touch that turns into a scroll, ends
+   * in no click, so what its click was to do is forgotten rather than left for
+   * whichever click comes next.
+   */
+  protected onPointerCancel(): void {
+    this._touchIntent = null;
+  }
+
+  /**
    * A mouse that leaves the player is done with it, so the controls go at once
    * rather than after the delay. A touch leaves with every lift of the finger,
    * and keeps the delay.
@@ -404,6 +452,14 @@ export class VideoPlayer {
     if (!this._controller.playing()) return;
     this._cancelHideTimer();
     this._pointerIdle.set(true);
+  }
+
+  /** Reads the poster's shape once it has loaded; a poster that failed to load has none. */
+  protected onPosterLoad(poster: HTMLImageElement): void {
+    const { naturalWidth, naturalHeight } = poster;
+    this._posterAspectRatio.set(
+      naturalWidth > 0 && naturalHeight > 0 ? naturalWidth / naturalHeight : null,
+    );
   }
 
   /** The pointer coming to rest over the controls keeps them; moving off them starts the delay again. */
@@ -426,7 +482,6 @@ export class VideoPlayer {
   protected onSurfaceClick(): void {
     const intent = this._touchIntent;
     this._touchIntent = null;
-    if (intent === 'reveal') return;
     if (intent === 'dismiss') {
       this._cancelHideTimer();
       this._pointerIdle.set(true);
@@ -443,6 +498,27 @@ export class VideoPlayer {
   }
 
   // Private methods
+  /**
+   * Keeps a touch that only brings the controls back from also pressing one of
+   * them. The controls are shown the moment the touch lands, so by the time
+   * its click is delivered a control may be lying under the finger; an engine
+   * that aims the click at whatever is there then would press it. The click is
+   * taken in the capture phase, before anything inside the player hears it.
+   */
+  private _swallowRevealingClick(): void {
+    const host: HTMLElement = this._host.nativeElement;
+    const swallow = (event: MouseEvent): void => {
+      if (this._touchIntent !== 'reveal') return;
+      this._touchIntent = null;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    host.addEventListener('click', swallow, { capture: true });
+    this._destroyRef.onDestroy(() =>
+      host.removeEventListener('click', swallow, { capture: true }),
+    );
+  }
+
   /**
    * Follows the shape of the picture's frame for as long as the player lives.
    * Where the environment has no ResizeObserver the shape stays unknown, and

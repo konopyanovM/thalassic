@@ -12,6 +12,7 @@ import {
   RendererStyleFlags2,
   signal,
   Signal,
+  viewChild,
 } from '@angular/core';
 import { MotionService } from '@thalassic/core';
 import { holdMediaChromeWhile } from '../../hold-media-chrome-while';
@@ -77,9 +78,8 @@ export class MediaScrubber {
   // Inputs
   /**
    * Draws the scrubber for running flush along the bottom edge of its
-   * container: no rounding and no thumb, the track itself thickening upward
-   * under hover, focus and drag, and a pointer surface that reaches only above
-   * the track.
+   * container: a square-ended track that spans it, with a thumb that straddles
+   * the edge and keeps within the track's ends.
    */
   public readonly edge: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
     false,
@@ -90,6 +90,8 @@ export class MediaScrubber {
   /** Whether a pointer is scrubbing; reflected on the host, which a captured pointer keeps marked after leaving it. */
   protected readonly dragging = signal(false);
   private _pointerId: number | null = null;
+  /** The thumb, whose width is how far short of the track's ends its centre stops on an edge. */
+  private readonly _thumb = viewChild.required<ElementRef<HTMLElement>>('thumb');
 
   protected readonly labels = this._config.labels;
 
@@ -225,9 +227,18 @@ export class MediaScrubber {
     );
   }
 
+  /**
+   * The time a pointer position stands for. Along an edge the thumb's centre
+   * travels only between half a thumb in from either end, so the pointer is
+   * read against that span: the thumb then sits under the finger, where read
+   * against the whole track it would trail it by up to half its width.
+   */
   private _timeFromPointer(event: PointerEvent, host: HTMLElement): number {
     const rect = host.getBoundingClientRect();
-    let fraction = (event.clientX - rect.left) / rect.width;
+    const inset = this.edge() ? this._thumb().nativeElement.offsetWidth / 2 : 0;
+    const travel = rect.width - inset * 2;
+    if (travel <= 0) return 0;
+    let fraction = (event.clientX - rect.left - inset) / travel;
     if (this._directionality.value === 'rtl') fraction = 1 - fraction;
     return Math.min(Math.max(fraction, 0), 1) * this._controller.duration();
   }

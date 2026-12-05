@@ -546,6 +546,27 @@ describe('VideoPlayer layout', () => {
     expect(controlTags(root.querySelector('.bar__row'))).toEqual(['tls-media-time-display']);
   });
 
+  it('takes the centre controls away while the picture’s middle holds the spinner or the error panel', async () => {
+    const fixture = await setupLayout({ controls: { center: ['play'] } });
+    const root = fixture.nativeElement as HTMLElement;
+    const video = root.querySelector('video') as HTMLVideoElement;
+    expect(root.querySelector('.center')).not.toBeNull();
+
+    video.dispatchEvent(new Event('waiting'));
+    fixture.detectChanges();
+    expect(root.querySelector('.center')).toBeNull();
+
+    video.dispatchEvent(new Event('canplay'));
+    fixture.detectChanges();
+    expect(root.querySelector('.center')).not.toBeNull();
+
+    Object.defineProperty(video, 'error', { value: { code: 4 }, configurable: true });
+    video.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(root.querySelector('.center')).toBeNull();
+    expect(root.querySelector('.error__retry')).not.toBeNull();
+  });
+
   it('draws no centre group for a layout with nothing in the centre', async () => {
     const fixture = await setupLayout(undefined);
 
@@ -899,6 +920,100 @@ describe('VideoPlayer controls auto-hide', () => {
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 
+  it('hands focus to the player when the controls fade from under a control a press left focused', async () => {
+    const fixture = await setupLayout(undefined);
+    const { player } = parts(fixture);
+    const button = player.querySelector('tls-media-play-toggle button') as HTMLButtonElement;
+    lastInput('mouse');
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    startPlayback(fixture);
+
+    vi.advanceTimersByTime(PAST_DELAY);
+
+    expect(hidden(fixture)).toBe(true);
+    expect(document.activeElement).toBe(player);
+  });
+
+  it('leaves focus where it is when the controls fade and it was not among them', async () => {
+    const fixture = await setupLayout(undefined);
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    outside.focus();
+    startPlayback(fixture);
+
+    vi.advanceTimersByTime(PAST_DELAY);
+
+    expect(hidden(fixture)).toBe(true);
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it('keeps a touch that brings the controls back from pressing the control that appears under it', async () => {
+    const fixture = await setupLayout({ controls: { center: ['play'] } });
+    const { player, video } = parts(fixture);
+    const controller = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaController);
+    const toggle = vi.spyOn(controller, 'togglePlay');
+    startPlayback(fixture);
+    vi.advanceTimersByTime(PAST_DELAY);
+    expect(hidden(fixture)).toBe(true);
+
+    // The touch lands on the picture; by the time its click is delivered the
+    // centre control is there to receive it.
+    video.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    fixture.detectChanges();
+    const button = player.querySelector('.center button') as HTMLButtonElement;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    expect(toggle).not.toHaveBeenCalled();
+    expect(hidden(fixture)).toBe(false);
+
+    // The touch after that one presses what it lands on.
+    button.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the browser’s own shortcuts alone', async () => {
+    const fixture = await setupLayout(undefined);
+    const { player } = parts(fixture);
+    const controller = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaController);
+    const toggle = vi.spyOn(controller, 'togglePlay');
+    const mute = vi.spyOn(controller, 'toggleMute');
+    const seekBy = vi.spyOn(controller, 'seekBy');
+
+    for (const init of [
+      { key: 'k', metaKey: true },
+      { key: 'm', ctrlKey: true },
+      { key: 'ArrowLeft', altKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      player.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+
+    expect(toggle).not.toHaveBeenCalled();
+    expect(mute).not.toHaveBeenCalled();
+    expect(seekBy).not.toHaveBeenCalled();
+  });
+
+  it('answers a letter shortcut whatever its case, as with Caps Lock on', async () => {
+    const fixture = await setupLayout(undefined);
+    const { player } = parts(fixture);
+    const controller = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaController);
+    const toggle = vi.spyOn(controller, 'togglePlay');
+
+    player.dispatchEvent(new KeyboardEvent('keydown', { key: 'K', bubbles: true }));
+
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
   it('pauses on a mouse click of the picture even while the controls are hidden', async () => {
     const fixture = await setupLayout(undefined);
     const { video } = parts(fixture);
@@ -1013,6 +1128,34 @@ describe('VideoPlayer footage fit', () => {
     shape(fixture, [1600, 1000], null);
 
     expect(video.classList).not.toContain('video--fill');
+  });
+
+  /** Renders a player with a poster, gives its frame a size, then reports the poster as loaded at the given size. */
+  const loadPoster = async (width: number, height: number): Promise<HTMLImageElement> => {
+    const fixture = TestBed.createComponent(PosterHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    for (const report of reportFrame) report(1600, 900);
+    const poster = (fixture.nativeElement as HTMLElement).querySelector(
+      'img.poster',
+    ) as HTMLImageElement;
+    Object.defineProperty(poster, 'naturalWidth', { value: width, configurable: true });
+    Object.defineProperty(poster, 'naturalHeight', { value: height, configurable: true });
+    poster.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+    return poster;
+  };
+
+  it('fills the frame with a poster of nearly its shape, as it does with the footage', async () => {
+    const poster = await loadPoster(1936, 1072);
+
+    expect(poster.classList).toContain('poster--fill');
+  });
+
+  it('leaves a poster of another shape to the fit it is given', async () => {
+    const poster = await loadPoster(800, 800);
+
+    expect(poster.classList).not.toContain('poster--fill');
   });
 
   it('shows nearly fitting footage whole where no difference is tolerated', async () => {

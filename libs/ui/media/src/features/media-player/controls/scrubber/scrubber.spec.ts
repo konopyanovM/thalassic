@@ -161,6 +161,30 @@ describe('MediaScrubber along an edge', () => {
     expect(media.currentTime).toBeCloseTo(245 * 0.75, 0);
   });
 
+  it('maps the pointer to where the thumb travels, which stops short of the track’s ends by half a thumb', () => {
+    const { fixture, media } = setup(EdgeScrubberHost);
+    const slider = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="slider"]',
+    ) as HTMLElement;
+    // A 112px track with a 12px thumb: the thumb's centre travels from 6 to 106.
+    slider.getBoundingClientRect = () => ({ left: 0, width: 112, right: 112 }) as DOMRect;
+    slider.setPointerCapture = () => undefined;
+    slider.releasePointerCapture = () => undefined;
+    Object.defineProperty(slider.querySelector('.track__thumb'), 'offsetWidth', { value: 12 });
+    const seekTo = (clientX: number): number => {
+      slider.dispatchEvent(new PointerEvent('pointerdown', { clientX, pointerId: 1 }));
+      slider.dispatchEvent(new PointerEvent('pointerup', { clientX, pointerId: 1 }));
+      return media.currentTime;
+    };
+
+    expect(seekTo(6)).toBeCloseTo(0, 5);
+    expect(seekTo(56)).toBeCloseTo(245 / 2, 5);
+    expect(seekTo(106)).toBeCloseTo(245, 5);
+    // Past the thumb's travel, at the track's very ends, it holds at the ends.
+    expect(seekTo(0)).toBeCloseTo(0, 5);
+    expect(seekTo(112)).toBeCloseTo(245, 5);
+  });
+
   it('seeks from the inline end under a right-to-left direction', () => {
     const { fixture, media } = setup(EdgeScrubberHost);
     TestBed.inject(Directionality).valueSignal.set('rtl');

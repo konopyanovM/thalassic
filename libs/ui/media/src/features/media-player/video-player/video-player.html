@@ -26,7 +26,14 @@
   <!-- Decorative: the poster stands for the video it covers, which carries the
        player's accessible name. -->
   @if (shownPoster(); as poster) {
-    <img class="poster" alt="" [src]="poster" />
+    <img
+      #posterImage
+      class="poster"
+      alt=""
+      [class.poster--fill]="posterFillsFrame()"
+      [src]="poster"
+      (load)="onPosterLoad(posterImage)"
+    />
   }
 </div>
 
@@ -78,7 +85,7 @@
         <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().topEnd }" />
       </div>
     }
-    @if (hasCenterControls()) {
+    @if (centerShown()) {
       <div class="center">
         <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().center }" />
       </div>
