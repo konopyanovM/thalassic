@@ -145,7 +145,7 @@ describe('ImageSkeletonDirective', () => {
     expect(image.classList).toContain(LOADING_CLASS);
   });
 
-  it('should sweep unless the skeleton config turns animation off', async () => {
+  it('should pulse unless the skeleton config turns animation off', async () => {
     await render(false);
     expect(image.classList).not.toContain('tls-image-skeleton--no-animate');
 

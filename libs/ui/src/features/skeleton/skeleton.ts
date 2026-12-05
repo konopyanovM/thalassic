@@ -44,7 +44,7 @@ export class Skeleton {
     { transform: booleanAttribute },
   );
   /**
-   * Whether the fill sweeps while it waits. The sweep is decorative, so it plays
+   * Whether the fill pulses while it waits. The pulse is decorative, so it plays
    * only at the `full` motion level; below it the fill holds still whatever this
    * is set to.
    */

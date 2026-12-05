@@ -24,8 +24,8 @@ import { SKELETON_CONFIG } from './skeleton.token';
  * event to show a fallback in its place. A new source shows the placeholder
  * again until that picture is ready.
  *
- * The fill and its sweep follow the skeleton's: the same colours, the sweep
- * only at the `full` motion level, and no sweep where the skeleton config turns
+ * The fill and its pulse follow the skeleton's: the same colour, the pulse
+ * only at the `full` motion level, and no pulse where the skeleton config turns
  * `animate` off.
  */
 @Directive({
@@ -51,7 +51,7 @@ export class ImageSkeletonDirective {
    * shows the placeholder rather than a blank box.
    */
   protected readonly loading = signal(true);
-  /** Whether the placeholder sweeps, read once from the skeleton config. */
+  /** Whether the placeholder pulses, read once from the skeleton config. */
   protected readonly animate: boolean = this._config.animate;
   /**
    * Counts the sources the image has been given, so a picture decoded after

@@ -14,6 +14,6 @@ img.tls-image-skeleton.tls-image-skeleton--loading {
   color: transparent;
 
   &:not(.tls-image-skeleton--no-animate) {
-    @include mixins.skeleton-sweep;
+    @include mixins.skeleton-pulse;
   }
 }

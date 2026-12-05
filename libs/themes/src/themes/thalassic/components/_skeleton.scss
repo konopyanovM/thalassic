@@ -15,10 +15,10 @@ $text-bar-height: 0.75em;
 
   @include mixins.skeleton-still;
 
-  // A text line sweeps its bar rather than its box, and an idle skeleton
+  // A text line pulses its bar rather than its box, and an idle skeleton
   // draws nothing.
   &:not(.tls-skeleton--no-animate, .tls-skeleton--text, .tls-skeleton--idle) {
-    @include mixins.skeleton-sweep;
+    @include mixins.skeleton-pulse;
   }
 
   // Wrapped around content, the skeleton stands as tall as that content, which
@@ -89,17 +89,18 @@ $text-bar-height: 0.75em;
     }
 
     &:not(.tls-skeleton--no-animate)::after {
-      @include mixins.skeleton-sweep;
+      @include mixins.skeleton-pulse;
     }
   }
 }
 
-@keyframes skeleton-shimmer {
-  from {
-    background-position: 200% center;
-  }
-
-  to {
-    background-position: -200% center;
+// Fades the fill's background colour rather than the box's opacity, so a
+// picture landing in an image placeholder is never dimmed with it. The rest
+// of the cycle is the fill the box already declares, so the fill set on an
+// ancestor or the box itself carries through. Half the fill lets the surface
+// behind show through at the faintest point, on whatever surface it sits.
+@keyframes skeleton-pulse {
+  50% {
+    background-color: color-mix(in srgb, var(--tls-skeleton-color, var(--color-surface-variant)) 50%, transparent);
   }
 }

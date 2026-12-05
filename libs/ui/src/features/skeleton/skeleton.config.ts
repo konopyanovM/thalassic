@@ -15,7 +15,7 @@ export const DEFAULT_SKELETON_CONFIG: SkeletonConfig = {
   width: null,
   height: null,
   radius: 'md',
-  duration: 2500,
+  duration: 2000,
   rounded: false,
   animate: true,
 };

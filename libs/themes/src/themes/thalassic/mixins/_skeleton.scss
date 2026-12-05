@@ -1,7 +1,8 @@
 @use '@thalassic/core/styles' as core;
 
-// How long one sweep takes where nothing sets `--tls-skeleton-duration`.
-$default-duration: 2500ms;
+// How long one breath of the pulse takes, from the full fill to its faintest
+// and back, where nothing sets `--tls-skeleton-duration`.
+$default-duration: 2000ms;
 
 // The fill at rest, which every placeholder is drawn in. The colour is read
 // from the skeleton's custom property where an ancestor or the box itself sets
@@ -12,22 +13,16 @@ $default-duration: 2500ms;
   animation: none;
 }
 
-// The sweep across a placeholder's fill, laid over `skeleton-still`, which the
-// box declares itself. The sweep is decorative — a placeholder reads as waiting
-// without it — so it plays at the `full` motion level only, and below it the
-// fill stays at rest. Gated on the motion tier, the rule outweighs a plain
-// modifier selector, so a variant that must not sweep is left out of the
-// selector that includes this rather than overriding it.
-@mixin skeleton-sweep {
+// The pulse of a placeholder's fill, laid over `skeleton-still`, which the box
+// declares itself: the fill fades towards the surface behind it and back, and
+// placeholders drawn together breathe in step. The pulse is decorative — a
+// placeholder reads as waiting without it — so it plays at the `full` motion
+// level only, and below it the fill stays at rest. Gated on the motion tier,
+// the rule outweighs a plain modifier selector, so a variant that must not
+// pulse is left out of the selector that includes this rather than overriding
+// it.
+@mixin skeleton-pulse {
   @include core.motion(full) {
-    background: linear-gradient(
-      110deg,
-      var(--tls-skeleton-color, var(--color-surface-variant)) 25%,
-      var(--tls-skeleton-shimmer-color, var(--color-surface)) 50%,
-      var(--tls-skeleton-color, var(--color-surface-variant)) 75%
-    );
-    background-size: 200% 100%;
-
-    animation: skeleton-shimmer var(--tls-skeleton-duration, $default-duration) linear infinite;
+    animation: skeleton-pulse var(--tls-skeleton-duration, $default-duration) ease-in-out infinite;
   }
 }
