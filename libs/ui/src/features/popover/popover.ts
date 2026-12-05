@@ -176,7 +176,8 @@ export class Popover {
   /**
    * Hands focus back to where it was when the panel opened: after Escape, or the owner
    * closing it. Not after a press outside, where focus already belongs to whatever was
-   * pressed; nor once focus has left the panel for somewhere else, which keeps it.
+   * pressed; nor once focus has left the panel for somewhere else, which keeps it. After a
+   * scroll carried the trigger out of view, focus returns without scrolling it back.
    */
   private _returnFocus(cause: overlayCloseCause): void {
     if (this._focusTrap) {
@@ -193,6 +194,6 @@ export class Popover {
     const focusInPanel = panel !== null && panel.contains(focused);
     if (!focusInPanel && focused !== this._document.body) return;
 
-    target.focus();
+    target.focus({ preventScroll: cause === 'scroll' });
   }
 }

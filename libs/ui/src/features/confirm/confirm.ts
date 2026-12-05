@@ -4,7 +4,7 @@ import {
 } from '@angular/cdk/overlay';
 import { Component, computed, inject, input, output, TemplateRef, viewChild } from '@angular/core';
 import { Point } from '@thalassic/core';
-import { createOverlayManager } from '../../abstract/overlay';
+import { createOverlayManager, overlayCloseCause } from '../../abstract/overlay';
 import { overlayPosition } from '../../types';
 import { buildOverlayPositions } from '../../utils';
 import { ConfirmPanel } from './confirm-panel';
@@ -96,7 +96,7 @@ export class Confirm {
       content: this._templateRef(),
       origin,
       positions: this._positions(),
-      onClose: () => this._onClose(),
+      onClose: cause => this._onClose(cause),
     });
   }
 
@@ -126,8 +126,14 @@ export class Confirm {
   }
 
   // Private methods
-  private _onClose(): void {
-    if (this._previouslyFocused) this._previouslyFocused.focus();
+  /**
+   * Restores focus and reports an unanswered prompt as cancelled. After a scroll carried the
+   * trigger out of view, focus returns without scrolling it back.
+   */
+  private _onClose(cause: overlayCloseCause): void {
+    if (this._previouslyFocused) {
+      this._previouslyFocused.focus({ preventScroll: cause === 'scroll' });
+    }
     if (this._resolved) return;
     this.cancelled.emit();
   }

@@ -20,6 +20,9 @@
   box-shadow: var(--tls-autocomplete-panel-shadow);
 
   overflow-y: auto;
+  // A wheel or swipe that runs the list to its end stops there rather than going on to
+  // scroll the page beneath, which would carry the field away from its own open list.
+  overscroll-behavior: contain;
   list-style: none;
 
   @include mixins.panel-open;

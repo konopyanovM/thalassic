@@ -6,20 +6,30 @@ import {
   OverlaySizeConfig,
 } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
-import { DestroyRef, inject, signal, TemplateRef, ViewContainerRef } from '@angular/core';
+import { ScrollDispatcher, ViewportRuler } from '@angular/cdk/scrolling';
+import {
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  TemplateRef,
+  ViewContainerRef,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter } from 'rxjs';
+import { filter, map, pairwise, startWith, Subscription } from 'rxjs';
 import { disposeAfterLeaveAnimation } from './dispose-after-leave-animation';
+import { measureOriginVisibility, originLeftView, ViewBounds } from './origin-visibility';
 import { MODAL_BACKDROP_CLASS } from './overlay.constants';
 
 const TRANSPARENT_BACKDROP_CLASS = 'cdk-overlay-transparent-backdrop';
 
 /**
- * What closed an overlay: a press outside it, its backdrop, Escape, or the owner asking. A
- * consumer that hands focus back on close tells them apart, since after an outside press
- * focus already belongs to whatever was pressed.
+ * What closed an overlay: a press outside it, its backdrop, Escape, the owner asking, or a
+ * scroll carrying its origin out of view. A consumer that hands focus back on close tells them
+ * apart: after an outside press focus already belongs to whatever was pressed, and after a
+ * scroll it goes back without scrolling, since the scroll put the origin where it is.
  */
-export type overlayCloseCause = 'outside-pointer' | 'backdrop' | 'escape' | 'requested';
+export type overlayCloseCause = 'outside-pointer' | 'backdrop' | 'escape' | 'requested' | 'scroll';
 
 /** How an overlay's pane is placed; see {@link ConnectedOverlayConfig.presentation}. */
 export type overlayPresentation = 'connected' | 'sheet';
@@ -56,7 +66,10 @@ export interface ConnectedOverlayConfig {
    * within the pane. Defaults to `false`.
    */
   shrinkToFit?: boolean;
-  /** Scroll handling while open. Defaults to `'reposition'`. */
+  /**
+   * Scroll handling while open. Defaults to `'reposition'`, under which a pane anchored to an
+   * element follows it and closes once a scroll carries the element out of view.
+   */
   scrollStrategy?: 'reposition' | 'close';
   /** Whether to render a backdrop. Defaults to `true`. */
   hasBackdrop?: boolean;
@@ -119,6 +132,8 @@ export class OverlayManager {
   private readonly _overlay = inject(Overlay);
   private readonly _viewContainerRef = inject(ViewContainerRef);
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _scrollDispatcher = inject(ScrollDispatcher);
+  private readonly _viewportRuler = inject(ViewportRuler);
 
   private _overlayRef: OverlayRef | null = null;
   private _config: ConnectedOverlayConfig | null = null;
@@ -129,6 +144,8 @@ export class OverlayManager {
    */
   private _presentation: overlayPresentation = 'connected';
   private readonly _isOpen = signal(false);
+  /** Watch on the open pane's origin element, closing the pane once a scroll hides it. */
+  private _originWatch: Subscription | null = null;
 
   /**
    * Armed by `ignoreTrailingAuxClick` on open: swallow the first outside
@@ -218,6 +235,9 @@ export class OverlayManager {
     this._overlayRef.attach(new TemplatePortal(config.content, this._viewContainerRef));
     this._isOpen.set(true);
 
+    const originElement = elementOf(config.origin);
+    if (!sheet && originElement) this._watchOrigin(originElement);
+
     this._ignoreTrailingAuxClick = Boolean(config.ignoreTrailingAuxClick);
   }
 
@@ -231,6 +251,7 @@ export class OverlayManager {
     if (!this._isOpen()) return;
     this._isOpen.set(false);
     this._ignoreTrailingAuxClick = false;
+    this._unwatchOrigin();
 
     const overlayRef = this._overlayRef;
     const config = this._config;
@@ -250,6 +271,49 @@ export class OverlayManager {
     }
 
     if (config && config.onClose) config.onClose(cause);
+  }
+
+  /**
+   * Closes the pane once a scroll carries its origin out of view. A pane that only followed
+   * its origin would be left on screen beside nothing — below a field that has scrolled away
+   * under the top edge, or drawn over chrome the field has passed beneath — as no native
+   * popup ever is: each either closes on scroll or keeps the page from scrolling. Every
+   * ancestor scroll container registered with CDK's scroll dispatcher counts as an edge, the
+   * viewport always does, and only a scroll of one of those or of the document can move the
+   * origin, so nothing else is listened to.
+   */
+  private _watchOrigin(origin: Element): void {
+    const originRef = new ElementRef(origin);
+    const measure = () =>
+      measureOriginVisibility(origin.getBoundingClientRect(), this._visibleBounds(originRef));
+
+    this._originWatch = this._scrollDispatcher
+      // No audit time: the check runs on the frame that moved the origin, as repositioning does.
+      .ancestorScrolled(originRef, 0)
+      .pipe(
+        map(measure),
+        startWith(measure()),
+        pairwise(),
+        filter(([previous, current]) => originLeftView(previous, current)),
+      )
+      .subscribe(() => this._close('scroll'));
+  }
+
+  /** Stops watching the origin of a pane that has closed or is being torn down. */
+  private _unwatchOrigin(): void {
+    if (!this._originWatch) return;
+    this._originWatch.unsubscribe();
+    this._originWatch = null;
+  }
+
+  /** The edges that can hide the origin: the viewport's, then each scroll container's. */
+  private _visibleBounds(originRef: ElementRef<Element>): ViewBounds[] {
+    const { width, height } = this._viewportRuler.getViewportSize();
+    const containers = this._scrollDispatcher
+      .getAncestorScrollContainers(originRef)
+      .map(scrollable => scrollable.getElementRef().nativeElement.getBoundingClientRect());
+
+    return [{ top: 0, right: width, bottom: height, left: 0 }, ...containers];
   }
 
   private _buildPositionStrategy(config: ConnectedOverlayConfig) {
@@ -318,6 +382,7 @@ export class OverlayManager {
   }
 
   private _dispose(): void {
+    this._unwatchOrigin();
     this._overlayRef?.dispose();
     this._overlayRef = null;
   }
@@ -329,4 +394,11 @@ export class OverlayManager {
  */
 export function createOverlayManager(): OverlayManager {
   return new OverlayManager();
+}
+
+/** The element an overlay is anchored to, or `null` for an overlay anchored to a point. */
+function elementOf(origin: FlexibleConnectedPositionStrategyOrigin): Element | null {
+  if (origin instanceof ElementRef) return origin.nativeElement;
+  if (origin instanceof Element) return origin;
+  return null;
 }

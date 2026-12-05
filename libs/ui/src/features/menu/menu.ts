@@ -350,7 +350,8 @@ export class Menu {
    * Hands focus back to where it was when the menu opened, as closing a menu does: after Escape,
    * a choice, or the owner closing it. Not after a press outside, where focus already belongs to
    * whatever was pressed; nor once focus has left the menu for somewhere else — a dialog an item
-   * opened — which keeps it.
+   * opened — which keeps it. After a scroll carried the trigger out of view, focus returns
+   * without scrolling it back.
    */
   private _returnFocus(cause: overlayCloseCause): void {
     const target = this._returnFocusTo;
@@ -362,7 +363,7 @@ export class Menu {
     const focusInMenu = panel !== null && panel.contains(focused);
     if (!focusInMenu && focused !== this._document.body) return;
 
-    target.focus();
+    target.focus({ preventScroll: cause === 'scroll' });
   }
 
   /**

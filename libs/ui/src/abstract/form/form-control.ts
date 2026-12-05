@@ -233,11 +233,11 @@ export abstract class FormControl<TValue = unknown> implements FormUiControl<TVa
    * native input a wrapper renders, or a composite's trigger — never on the host, which
    * is only a wrapper.
    */
-  public focus(): void {
+  public focus(options?: FocusOptions): void {
     const target: HTMLElement | null = this.focusTarget();
     if (!target) return;
 
-    target.focus();
+    target.focus(options);
   }
 
   /**
@@ -289,11 +289,12 @@ export abstract class FormControl<TValue = unknown> implements FormUiControl<TVa
   /**
    * Hands focus back to the control once a panel it opened has closed, unless a press
    * elsewhere closed it: focus then already belongs to whatever was pressed, and taking it
-   * back would make that press only dismiss the panel.
+   * back would make that press only dismiss the panel. After a scroll carried the control out
+   * of view, focus returns without scrolling it back.
    */
   protected restoreFocusAfterPanel(cause: overlayCloseCause): void {
     if (cause === 'outside-pointer') return;
-    this.focus();
+    this.focus({ preventScroll: cause === 'scroll' });
   }
 
   protected baseControlClasses() {

@@ -26,6 +26,9 @@
   box-shadow: var(--tls-select-panel-shadow);
 
   overflow-y: auto;
+  // A wheel or swipe that runs the list to its end stops there rather than going on to
+  // scroll the page beneath, which would carry the field away from its own open list.
+  overscroll-behavior: contain;
   list-style: none;
 
   @include mixins.panel-open;
@@ -53,8 +56,7 @@
 
   // Shown inside an option sheet, which is the surface: the list only scrolls,
   // taller than beside a field since the sheet has the screen to itself, and
-  // its rows meet the sheet's gutter. Its overscroll stays in the list rather
-  // than chaining to the page the sheet covers.
+  // its rows meet the sheet's gutter.
   &--sheet {
     --tls-select-panel-max-height: 60dvh;
     --tls-select-panel-background: transparent;
@@ -64,8 +66,6 @@
 
     flex: 1 1 auto;
     min-height: 0;
-
-    overscroll-behavior: contain;
 
     // The sheet travels in and out; the list rides along rather than playing
     // the anchored panel's own entrance inside it. Scoped like that entrance,
