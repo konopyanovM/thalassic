@@ -7,6 +7,7 @@ import {
 } from '@angular/aria/tabs';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  booleanAttribute,
   Component,
   computed,
   contentChildren,
@@ -15,6 +16,7 @@ import {
   inject,
   input,
   InputSignal,
+  InputSignalWithTransform,
   model,
   ModelSignal,
   Signal,
@@ -62,6 +64,15 @@ export class Tabs {
   );
   public readonly itemsAlign: InputSignal<tabsItemsAlign> = input<tabsItemsAlign>(
     this._config.itemsAlign,
+  );
+  /**
+   * Rounds a segmented strip's ends fully, into a pill, with the selected pill
+   * concentric inside it. A strip of another treatment, or a column, keeps its
+   * own corners.
+   */
+  public readonly rounded: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
+    this._config.rounded,
+    { transform: booleanAttribute },
   );
   public readonly selected: ModelSignal<tabValue | undefined> = model<tabValue | undefined>(
     undefined,
@@ -111,6 +122,8 @@ export class Tabs {
     array.push(`${className}--${this.orientation()}`);
     array.push(`${className}--align-${this.headerAlign()}`);
     array.push(`${className}--items-${this.itemsAlign()}`);
+
+    if (this.rounded()) array.push(`${className}--rounded`);
 
     return array;
   });

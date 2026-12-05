@@ -24,6 +24,7 @@ const meta: Meta<TabsComponent> = {
     headerPosition: 'start',
     headerAlign: 'stretch',
     itemsAlign: 'start',
+    rounded: false,
   },
   argTypes: {
     variant: {
@@ -45,6 +46,9 @@ const meta: Meta<TabsComponent> = {
     itemsAlign: {
       control: { type: 'select' },
       options: STORY_TABS_ITEMS_ALIGN_OPTIONS,
+    },
+    rounded: {
+      control: { type: 'boolean' },
     },
   },
   render: args => ({

@@ -72,7 +72,8 @@ export class ToggleGroup<T, V = unknown> extends SelectionGroup<T, V> {
   );
   /**
    * Rounds the group's ends fully, into a pill. A segmented group's chosen pill
-   * follows, since it is always drawn concentric with the track.
+   * follows, since it is always drawn concentric with the track. A vertical
+   * group has no ends to round and keeps its corners.
    */
   public readonly rounded: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
     this._config.rounded,

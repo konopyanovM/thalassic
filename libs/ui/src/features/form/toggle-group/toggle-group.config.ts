@@ -8,7 +8,10 @@ export interface ToggleGroupConfig {
   orientation: orientation;
   multiple: boolean;
   unselectable: boolean;
-  /** Rounds the group's ends fully, into a pill, wherever its own `rounded` input is left unset. */
+  /**
+   * Rounds a horizontal group's ends fully, into a pill, wherever its own
+   * `rounded` input is left unset.
+   */
   rounded: boolean;
   fluid: boolean;
 }

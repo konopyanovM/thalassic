@@ -60,6 +60,17 @@ class GroupedTestHost {}
 })
 class SegmentedTestHost {}
 
+@Component({
+  imports: [TabNavDirective, TabLinkDirective, RouterLink, RouterLinkActive],
+  template: `
+    <nav tlsTabNav variant="segmented" rounded aria-label="Rounded sections">
+      <a tlsTabLink routerLink="/first" routerLinkActive>First</a>
+      <a tlsTabLink routerLink="/second" routerLinkActive>Second</a>
+    </nav>
+  `,
+})
+class RoundedTestHost {}
+
 describe('TabNavDirective', () => {
   let fixture: ComponentFixture<TestHost>;
   let navigation: HTMLElement;
@@ -139,6 +150,19 @@ describe('TabNavDirective', () => {
     const dividedNavigation: HTMLElement = dividedFixture.nativeElement.querySelector('nav');
 
     expect(dividedNavigation.classList).toContain('tls-tab-header--divided');
+  });
+
+  it('omits the rounded modifier by default', () => {
+    expect(navigation.classList).not.toContain('tls-tab-header--rounded');
+  });
+
+  it('reflects the rounded option as a strip-level modifier class', async () => {
+    const roundedFixture = TestBed.createComponent(RoundedTestHost);
+    await roundedFixture.whenStable();
+
+    const roundedNavigation: HTMLElement = roundedFixture.nativeElement.querySelector('nav');
+
+    expect(roundedNavigation.classList).toContain('tls-tab-header--rounded');
   });
 
   it('reflects the grouped variant alongside its orientation and divider', async () => {

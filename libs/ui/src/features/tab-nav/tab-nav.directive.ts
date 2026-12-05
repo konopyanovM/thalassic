@@ -61,6 +61,15 @@ export class TabNavDirective {
     this._config.divider,
     { transform: booleanAttribute },
   );
+  /**
+   * Rounds a segmented strip's ends fully, into a pill, with the selected pill
+   * concentric inside it. A strip of another treatment, or a column, keeps its
+   * own corners.
+   */
+  public readonly rounded: InputSignalWithTransform<boolean, unknown> = input<boolean, unknown>(
+    this._config.rounded,
+    { transform: booleanAttribute },
+  );
 
   // Queries
   /** The strip's links, wherever in it they sit. */
@@ -90,6 +99,7 @@ export class TabNavDirective {
     array.push(`${className}--items-${this.itemsAlign()}`);
 
     if (this.divider()) array.push(`${className}--divided`);
+    if (this.rounded()) array.push(`${className}--rounded`);
 
     return array;
   });

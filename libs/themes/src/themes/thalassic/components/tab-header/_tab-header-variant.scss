@@ -144,6 +144,17 @@
 
     background-color: var(--tls-tab-header-background-color);
 
+    // A pill's radius is half its height. A segment is one line of label
+    // between its block padding, so half of that is the segment's radius, and
+    // the track's is one band of padding more, which keeps the two concentric.
+    // A column has no ends to round, so it keeps its corners.
+    &.tls-tab-header--rounded.tls-tab-header--horizontal {
+      --tls-tab-header-pill-radius: calc(var(--spacing-2) + var(--font-label-large-line-height) / 2);
+      --tls-tab-header-border-radius: calc(
+        var(--tls-tab-header-pill-radius) + var(--tls-tab-header-padding)
+      );
+    }
+
     .tls-tab-header__item {
       border: none;
       border-radius: var(--tls-tab-header-pill-radius);

@@ -12,6 +12,11 @@ export interface TabsConfig {
   headerPosition: tabsHeaderPosition;
   headerAlign: tabsHeaderAlign;
   itemsAlign: tabsItemsAlign;
+  /**
+   * Rounds a segmented strip's ends fully, into a pill, wherever the strip's
+   * own `rounded` input is left unset.
+   */
+  rounded: boolean;
 }
 
 export const DEFAULT_TABS_CONFIG: TabsConfig = {
@@ -20,4 +25,5 @@ export const DEFAULT_TABS_CONFIG: TabsConfig = {
   headerPosition: 'start',
   headerAlign: 'stretch',
   itemsAlign: 'start',
+  rounded: false,
 };

@@ -3,12 +3,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Tab } from './tab/tab';
 import { Tabs } from './tabs';
+import { DEFAULT_TABS_CONFIG } from './tabs.config';
+import { TABS_CONFIG } from './tabs.token';
 import { tabsHeaderAlign, tabsItemsAlign, tabsOrientation, tabsVariant } from './tabs.types';
 
 @Component({
   imports: [Tabs, Tab],
   template: `
-    <tls-tabs [headerAlign]="headerAlign()" [itemsAlign]="itemsAlign()">
+    <tls-tabs [headerAlign]="headerAlign()" [itemsAlign]="itemsAlign()" [rounded]="rounded()">
       <tls-tab value="tab-1" label="Tab 1">Content 1</tls-tab>
       <tls-tab value="tab-2" label="Tab 2">Content 2</tls-tab>
     </tls-tabs>
@@ -17,7 +19,19 @@ import { tabsHeaderAlign, tabsItemsAlign, tabsOrientation, tabsVariant } from '.
 class AlignmentTestHostComponent {
   readonly headerAlign = signal<tabsHeaderAlign>('stretch');
   readonly itemsAlign = signal<tabsItemsAlign>('start');
+  readonly rounded = signal(false);
 }
+
+@Component({
+  imports: [Tabs, Tab],
+  template: `
+    <tls-tabs variant="segmented">
+      <tls-tab value="tab-1" label="Tab 1">Content 1</tls-tab>
+      <tls-tab value="tab-2" label="Tab 2">Content 2</tls-tab>
+    </tls-tabs>
+  `,
+})
+class ConfiguredTestHostComponent {}
 
 describe('Tabs', () => {
   let component: Tabs;
@@ -76,6 +90,15 @@ describe('Tabs alignment', () => {
     expect(header.classList).not.toContain('tls-tab-header--items-start');
   });
 
+  it('should round the strip only when asked', async () => {
+    expect(header.classList).not.toContain('tls-tab-header--rounded');
+
+    fixture.componentInstance.rounded.set(true);
+    await fixture.whenStable();
+
+    expect(header.classList).toContain('tls-tab-header--rounded');
+  });
+
   it('should keep the alignment modifiers off the tabs host', () => {
     const host = fixture.nativeElement.querySelector('tls-tabs') as HTMLElement;
 
@@ -96,6 +119,21 @@ describe('Tabs alignment', () => {
 class FocusTestHostComponent {
   readonly tabs = viewChild.required(Tabs);
 }
+
+describe('Tabs configured rounded', () => {
+  it('should round a strip that leaves its own input unset', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ConfiguredTestHostComponent],
+      providers: [{ provide: TABS_CONFIG, useValue: { ...DEFAULT_TABS_CONFIG, rounded: true } }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ConfiguredTestHostComponent);
+    await fixture.whenStable();
+    const header = fixture.nativeElement.querySelector('.tls-tab-header') as HTMLElement;
+
+    expect(header.classList).toContain('tls-tab-header--rounded');
+  });
+});
 
 describe('Tabs focusTab', () => {
   let fixture: ComponentFixture<FocusTestHostComponent>;

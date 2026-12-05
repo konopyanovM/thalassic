@@ -33,6 +33,7 @@ const meta: Meta<TabNavDirective> = {
     orientation: 'horizontal',
     itemsAlign: 'start',
     divider: false,
+    rounded: false,
   },
   argTypes: {
     variant: {
@@ -48,6 +49,9 @@ const meta: Meta<TabNavDirective> = {
       options: STORY_TABS_ITEMS_ALIGN_OPTIONS,
     },
     divider: {
+      control: { type: 'boolean' },
+    },
+    rounded: {
       control: { type: 'boolean' },
     },
   },

@@ -25,8 +25,9 @@
 
   // A pill has no corner left to shape — the arc spans the whole end, which a
   // superellipse would flatten back towards a rectangle. Set after the squircle
-  // rule, which it overrides wherever the browser draws one.
-  &--rounded {
+  // rule, which it overrides wherever the browser draws one. A column has no
+  // ends to round, so it keeps its corners.
+  &--rounded:not(.tls-toggle-group--vertical) {
     --tls-toggle-group-border-radius: calc(var(--tls-toggle-group-option-height) / 2);
 
     corner-shape: round;
