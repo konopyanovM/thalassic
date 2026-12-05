@@ -79,6 +79,40 @@ $wash-active: 20%;
     border-radius: var(--tls-media-control-radius);
   }
 
+  // The position is text over footage, which needs a surface of its own as
+  // much as a glyph does, so it stands on the controls' plate: a pill as tall
+  // as the circles it sits among, one row of equal controls.
+  .tls-media-time-display {
+    min-height: var(--tls-media-control-size);
+
+    padding-inline: var(--spacing-3);
+
+    border-radius: var(--tls-media-control-radius);
+
+    background-color: var(--tls-media-plate-color);
+  }
+
+  // In the compact layout the position sits apart from the controls, alone in
+  // its corner of a small picture, where a plate of their height would weigh
+  // as much as they do. It is read, not pressed, so it is drawn lower and set
+  // in the caption size, at a weight that holds over footage.
+  &.tls-video-player--compact .tls-media-time-display {
+    min-height: 0;
+
+    padding-block: var(--spacing-1);
+
+    font-size: var(--font-caption-size);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--font-caption-line-height);
+  }
+
+  // A control in the centre of the picture has no scrim behind it, the scrims
+  // lying along the edges, so its plate alone must carry it over pale footage
+  // and is drawn darker.
+  > .chrome > .center {
+    --tls-media-plate-color: var(--tls-media-center-plate-color);
+  }
+
   // The volume group is one control drawn as one pill, so it answers the
   // pointer as one: the wash covers the whole pill, wherever in it the pointer
   // is, and the mute button inside lays none of its own on top. Mixed into the

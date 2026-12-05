@@ -15,7 +15,7 @@ import { resolveVideoPlayerLayout } from './resolve-video-player-layout';
  * @example
  * const config = {
  *   scrubber: 'above',
- *   controls: { topStart: [], topEnd: [], bottomStart: ['play', 'volume'], bottomEnd: ['fullscreen'] },
+ *   controls: { topStart: [], topEnd: [], center: [], bottomStart: ['play', 'volume'], bottomEnd: ['fullscreen'] },
  *   chrome: null,
  *   compact: { scrubber: 'edge', controls: { bottomStart: ['play'] } },
  *   compactBelow: 'sm',

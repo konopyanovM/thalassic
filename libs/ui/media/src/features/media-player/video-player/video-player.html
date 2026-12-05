@@ -1,29 +1,33 @@
-<video
-  #videoElement
-  class="video"
-  [attr.preload]="preload()"
-  [muted]="muted()"
-  [loop]="loop()"
-  [autoplay]="autoplay()"
-  playsinline
-  (click)="onSurfaceClick()"
->
-  @for (caption of captions(); track caption.src) {
-    <track
-      kind="subtitles"
-      [attr.src]="caption.src"
-      [attr.srclang]="caption.srclang"
-      [attr.label]="caption.label"
-      [attr.default]="caption.default ? '' : null"
-    />
-  }
-</video>
+<!-- The picture is clipped to the player's shape in a layer of its own, so
+     that the controls drawn over it are free to reach past its edge. -->
+<div class="picture">
+  <video
+    #videoElement
+    class="video"
+    [attr.preload]="preload()"
+    [muted]="muted()"
+    [loop]="loop()"
+    [autoplay]="autoplay()"
+    playsinline
+    (click)="onSurfaceClick()"
+  >
+    @for (caption of captions(); track caption.src) {
+      <track
+        kind="subtitles"
+        [attr.src]="caption.src"
+        [attr.srclang]="caption.srclang"
+        [attr.label]="caption.label"
+        [attr.default]="caption.default ? '' : null"
+      />
+    }
+  </video>
 
-<!-- Decorative: the poster stands for the video it covers, which carries the
-     player's accessible name. -->
-@if (shownPoster(); as poster) {
-  <img class="poster" alt="" [src]="poster" />
-}
+  <!-- Decorative: the poster stands for the video it covers, which carries the
+       player's accessible name. -->
+  @if (shownPoster(); as poster) {
+    <img class="poster" alt="" [src]="poster" />
+  }
+</div>
 
 @if (state() === 'loading') {
   <tls-loader class="loader" />
@@ -71,6 +75,11 @@
         <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().topStart }" />
         <span class="bar__spacer"></span>
         <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().topEnd }" />
+      </div>
+    }
+    @if (hasCenterControls()) {
+      <div class="center">
+        <ng-container *ngTemplateOutlet="zone; context: { $implicit: zones().center }" />
       </div>
     }
     <div class="bar bar--bottom" [class.bar--edge]="scrubberAtEdge()">

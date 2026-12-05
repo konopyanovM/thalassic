@@ -54,12 +54,17 @@ export type videoControlId =
  */
 export type VideoControl = videoControlId | Type<unknown>;
 
-/** A corner of the video player that holds controls, named by block and inline edge. */
-export type videoControlZone = 'topStart' | 'topEnd' | 'bottomStart' | 'bottomEnd';
+/**
+ * A place in the video player that holds controls: a corner, named by block
+ * and inline edge, or the `center` of the picture, where controls are drawn
+ * larger and stand apart from the bars along its edges.
+ */
+export type videoControlZone = 'topStart' | 'topEnd' | 'center' | 'bottomStart' | 'bottomEnd';
 
 /**
  * Where the scrubber runs: `above` the bottom controls, inset like them, or
- * along the picture's bottom `edge`, flush with it, beneath the controls.
+ * along the picture's bottom `edge`, flush with it, beneath the controls, its
+ * thumb straddling the edge.
  */
 export type videoScrubberPlacement = 'above' | 'edge';
 

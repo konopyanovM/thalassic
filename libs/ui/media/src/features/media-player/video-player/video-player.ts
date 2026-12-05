@@ -70,6 +70,7 @@ import { VideoZoneControl } from './video-player.types';
     '[attr.aria-label]': 'ariaLabel() ?? null',
     '[attr.aria-labelledby]': 'ariaLabelledby() ?? null',
     '[class.tls-video-player--controls-hidden]': 'controlsHidden()',
+    '[class.tls-video-player--compact]': 'compact()',
     '(keydown)': 'onKeydown($event)',
     '(pointermove)': 'onPointerActivity()',
     '(pointerdown)': 'onPointerDown($event)',
@@ -163,8 +164,11 @@ export class VideoPlayer {
   private _hideTimer: ReturnType<typeof setTimeout> | null = null;
   private _seekFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
   private _skipInitialPlayingChange = true;
-  /** Whether the press in progress is a touch that found the controls hidden, and so only brings them back. */
-  private _revealingTouch = false;
+  /**
+   * What the click a touch ends in does in place of playing or pausing: bring
+   * hidden controls back, put shown ones away, or nothing of the kind.
+   */
+  private _touchIntent: 'reveal' | 'dismiss' | null = null;
 
   protected readonly labels = this._config.labels;
 
@@ -189,6 +193,16 @@ export class VideoPlayer {
     if (!poster || this._controller.hasShownFrame()) return null;
     return poster;
   });
+  /**
+   * Whether the viewport is at or below the configured compact breakpoint,
+   * where the compact layout applies. Reflected on the host, so a theme can
+   * size what it draws for the smaller arrangement.
+   */
+  protected readonly compact: Signal<boolean> = computed(() => {
+    const compactBelow = this._config.video.compactBelow;
+    if (compactBelow === null || !this._viewportService) return false;
+    return this._viewportService.isBelow(compactBelow)();
+  });
   /** The component drawn in place of the bars and the scrubber, `null` while the layout draws them. */
   protected readonly chrome: Signal<Type<unknown> | null> = computed(() => this._layout().chrome);
   /**
@@ -202,6 +216,7 @@ export class VideoPlayer {
     return {
       topStart: this._zoneControls(controls.topStart),
       topEnd: this._zoneControls(controls.topEnd),
+      center: this._zoneControls(controls.center),
       bottomStart: this._zoneControls(controls.bottomStart),
       bottomEnd: this._zoneControls(controls.bottomEnd),
     };
@@ -215,6 +230,10 @@ export class VideoPlayer {
     const zones = this.zones();
     return zones.topStart.length > 0 || zones.topEnd.length > 0;
   });
+  /** Whether the centre of the picture draws a control; without one there is no centre group. */
+  protected readonly hasCenterControls: Signal<boolean> = computed(
+    () => this.zones().center.length > 0,
+  );
   /** Whether either bottom zone draws a control; without one the bottom bar holds the scrubber alone. */
   protected readonly hasBottomControls: Signal<boolean> = computed(() => {
     const zones = this.zones();
@@ -243,15 +262,9 @@ export class VideoPlayer {
 
   /** Whether the settings control has anything to offer. */
   private readonly _hasSettings: Signal<boolean> = injectHasMediaSettings();
-  /** Whether the viewport is at or below the configured compact breakpoint. */
-  private readonly _compact: Signal<boolean> = computed(() => {
-    const compactBelow = this._config.video.compactBelow;
-    if (compactBelow === null || !this._viewportService) return false;
-    return this._viewportService.isBelow(compactBelow)();
-  });
   /** The layout drawn: the configured one with this player's override applied, in its compact form on a compact screen. */
   private readonly _layout: Signal<VideoPlayerLayout> = computed(() =>
-    selectVideoPlayerLayout(this._config.video, this.layout(), this._compact()),
+    selectVideoPlayerLayout(this._config.video, this.layout(), this.compact()),
   );
 
   // constructor
@@ -351,11 +364,14 @@ export class VideoPlayer {
 
   /**
    * A press counts as activity, which is all a touch gives: it moves nothing
-   * before it lands. One that finds the controls hidden is remembered, so the
-   * click it ends in brings them back instead of acting on the picture.
+   * before it lands. What a touch of the picture is for depends on what it
+   * finds. Hidden controls it brings back, since a touch cannot hover to
+   * reveal them first. Shown ones it puts away when the layout keeps a control
+   * in the centre of the picture: there the picture is no longer the way to
+   * pause, and a touch beside the controls means the viewer is done with them.
    */
   protected onPointerDown(event: PointerEvent): void {
-    this._revealingTouch = event.pointerType === 'touch' && this.controlsHidden();
+    this._touchIntent = this._intentOf(event);
     this.onPointerActivity();
   }
 
@@ -389,8 +405,12 @@ export class VideoPlayer {
   }
 
   protected onSurfaceClick(): void {
-    if (this._revealingTouch) {
-      this._revealingTouch = false;
+    const intent = this._touchIntent;
+    this._touchIntent = null;
+    if (intent === 'reveal') return;
+    if (intent === 'dismiss') {
+      this._cancelHideTimer();
+      this._pointerIdle.set(true);
       return;
     }
     this._controller.togglePlay();
@@ -404,6 +424,14 @@ export class VideoPlayer {
   }
 
   // Private methods
+  /** What the click a press ends in does in place of playing or pausing, read before the press itself counts as activity. */
+  private _intentOf(event: PointerEvent): 'reveal' | 'dismiss' | null {
+    if (event.pointerType !== 'touch') return null;
+    if (this.controlsHidden()) return 'reveal';
+    if (this._controller.playing() && this.hasCenterControls()) return 'dismiss';
+    return null;
+  }
+
   /**
    * The controls to draw for one zone's entries, in the order given, each keyed
    * by its place among those entries rather than among the ones drawn.

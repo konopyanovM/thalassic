@@ -5,6 +5,7 @@
 .tls-media-scrubber,
 .tls-media-volume-control {
   --tls-media-scrubber-height: 4px;
+  --tls-media-scrubber-thumb-size: 12px;
 
   .track {
     background-color: rgb(255 255 255 / 0.3);
@@ -19,36 +20,63 @@
     }
 
     &__thumb {
-      width: 12px;
-      height: 12px;
+      width: var(--tls-media-scrubber-thumb-size);
+      height: var(--tls-media-scrubber-thumb-size);
 
       border-radius: var(--radius-xl);
 
       background-color: var(--tls-media-accent);
 
-      transform: translate(-50%, -50%) scale(0.75);
+      // Centred on its anchor by `translate` rather than by a `transform`: a
+      // `scale` is applied before a `transform` and would enlarge the offset
+      // with the thumb, pulling a grown thumb off the line it marks. The two
+      // individual properties compose the other way round.
+      translate: -50% -50%;
 
       @include mixins.motion {
-        transition: transform var(--motion-fast) var(--motion-ease-out);
+        transition: scale var(--motion-fast) var(--motion-ease-out);
       }
     }
   }
 
-  // The thumb rests slightly shrunken and grows to full size while the slider
-  // is hovered or holds focus, signalling that the line is grabbable.
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+// The seek thumb is always in view at its full size, marking the playhead, and
+// grows while the scrubber is hovered, dragged or reached by keyboard: the
+// thumb alone says the line is being held, so the track keeps its thickness
+// and nothing beside it moves. Focus a press leaves behind does not count, or
+// the thumb would stay grown after every click.
+.tls-media-scrubber {
   @include mixins.hover-capable {
     &:hover .track__thumb {
-      transform: translate(-50%, -50%) scale(1);
+      scale: 1.5;
     }
   }
 
   &:focus-visible .track__thumb,
-  &:focus-within .track__thumb {
-    transform: translate(-50%, -50%) scale(1);
+  &.tls-media-scrubber--dragging .track__thumb {
+    scale: 1.5;
+  }
+}
+
+// The volume thumb rests slightly shrunken and grows to full size while the
+// slider is hovered or holds focus, signalling that the line is grabbable.
+.tls-media-volume-control {
+  .track__thumb {
+    scale: 0.75;
   }
 
-  &:focus-visible {
-    @include mixins.focus-ring;
+  @include mixins.hover-capable {
+    &:hover .track__thumb {
+      scale: 1;
+    }
+  }
+
+  &:focus-within .track__thumb {
+    scale: 1;
   }
 }
 
@@ -83,85 +111,16 @@
   }
 }
 
+// The thumb is placed from the inline start, so its centring offset turns
+// with the direction; its size is set apart from that offset and does not.
 :root[dir='rtl'] .tls-media-scrubber .track__thumb,
 :root[dir='rtl'] .tls-media-volume-control .track__thumb {
-  transform: translate(50%, -50%) scale(0.75);
+  translate: 50% -50%;
 }
 
-@include mixins.hover-capable {
-  :root[dir='rtl'] .tls-media-scrubber:hover .track__thumb,
-  :root[dir='rtl'] .tls-media-volume-control:hover .track__thumb {
-    transform: translate(50%, -50%) scale(1);
-  }
-}
-
-:root[dir='rtl'] .tls-media-scrubber:focus-visible .track__thumb,
-:root[dir='rtl'] .tls-media-scrubber:focus-within .track__thumb,
-:root[dir='rtl'] .tls-media-volume-control:focus-within .track__thumb {
-  transform: translate(50%, -50%) scale(1);
-}
-
-// The seek track thickens while it is hovered, focused or dragged, so the
-// line under the pointer reads as the thing to grab. The added height is taken
-// back by an equal negative margin on either side, so the track grows about
-// its own centre and nothing laid out beside it moves; the thumb, placed at the
-// track's middle, stays where it is. The edge scrubber thickens its own way.
-.tls-media-scrubber {
-  --tls-media-scrubber-active-height: 6px;
-}
-
-@mixin track-reached {
-  height: var(--tls-media-scrubber-active-height);
-
-  margin-block: calc(
-    (var(--tls-media-scrubber-height) - var(--tls-media-scrubber-active-height)) / 2
-  );
-}
-
-.tls-media-scrubber:not(.tls-media-scrubber--edge) {
-  .track {
-    @include mixins.motion {
-      transition:
-        height var(--motion-fast) var(--motion-ease-out),
-        margin-block var(--motion-fast) var(--motion-ease-out);
-    }
-  }
-
-  @include mixins.hover-capable {
-    &:hover .track {
-      @include track-reached;
-    }
-  }
-
-  &:focus-visible .track,
-  &.tls-media-scrubber--dragging .track {
-    @include track-reached;
-  }
-}
-
-// Run along an edge the scrubber has no thumb to show that it can be grabbed,
-// so the track itself thickens while hovered, focused or dragged. Scaled rather
-// than resized, so nothing laid out beside it moves.
 .tls-media-scrubber--edge {
-  .track {
-    @include mixins.motion {
-      transition: transform var(--motion-fast) var(--motion-ease-out);
-    }
-  }
-
-  @include mixins.hover-capable {
-    &:hover .track {
-      transform: scaleY(2);
-    }
-  }
-
-  &:focus-visible .track,
-  &.tls-media-scrubber--dragging .track {
-    transform: scaleY(2);
-  }
-
-  // A ring around the track itself would be cut by whatever clips the
-  // container at its edge, and drawn inward would cover the progress the track
+  // A ring around a track that lies on its container's very edge would hang
+  // outside the container, and drawn inward would cover the progress the track
   // shows. The ring goes around the pointer surface instead, inward of its
   // bounds: the band the scrubber answers in, tall enough for the ring's top
   // and sides to stand clear of the track, which paints over its bottom side.

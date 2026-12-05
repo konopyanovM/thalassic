@@ -14,6 +14,7 @@ import { VideoPlayerLayout, VideoPlayerLayoutOverride } from './media-player.typ
  *     controls: {
  *       topStart: [],
  *       topEnd: [],
+ *       center: [],
  *       bottomStart: ['play', 'volume', 'time'],
  *       bottomEnd: ['settings', 'pictureInPicture', 'fullscreen'],
  *     },
@@ -26,6 +27,7 @@ import { VideoPlayerLayout, VideoPlayerLayoutOverride } from './media-player.typ
  * //   controls: {
  * //     topStart: [],
  * //     topEnd: ['settings'],
+ * //     center: [],
  * //     bottomStart: [],                 // left out of the override: empty
  * //     bottomEnd: [],                   // no second settings control
  * //   },
@@ -46,6 +48,7 @@ export const resolveVideoPlayerLayout = (
       ? {
           topStart: controls.topStart ?? [],
           topEnd: controls.topEnd ?? [],
+          center: controls.center ?? [],
           bottomStart: controls.bottomStart ?? [],
           bottomEnd: controls.bottomEnd ?? [],
         }

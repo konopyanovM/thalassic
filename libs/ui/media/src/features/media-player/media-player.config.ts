@@ -74,6 +74,7 @@ export const DEFAULT_VIDEO_PLAYER_LAYOUT: VideoPlayerLayout = {
   controls: {
     topStart: [],
     topEnd: [],
+    center: [],
     /** What is watched and heard: playback, volume, position. */
     bottomStart: ['play', 'volume', 'time'],
     /** How it is shown: playback choices, then the two ways out of the page's frame. */
@@ -85,14 +86,19 @@ export const DEFAULT_VIDEO_PLAYER_LAYOUT: VideoPlayerLayout = {
 
 /**
  * What a video player changes about its layout on a compact screen when
- * nothing else is configured: the controls a narrow row has room for, picture
- * in picture giving way. Volume stays: on a touch device it is the mute button
- * alone, which a narrow row holds and a muted video needs.
+ * nothing else is configured: the arrangement handheld players share. Play
+ * stands alone in the centre, where a thumb finds it without looking; settings
+ * keep to the top corner; the position and fullscreen sit along the bottom,
+ * over a scrubber run along the picture's edge. Volume is left out, a handheld
+ * device having keys for it.
  */
 export const DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT: VideoPlayerLayoutOverride = {
+  scrubber: 'edge',
   controls: {
-    bottomStart: ['play', 'volume', 'time'],
-    bottomEnd: ['settings', 'fullscreen'],
+    topEnd: ['settings'],
+    center: ['play'],
+    bottomStart: ['time'],
+    bottomEnd: ['fullscreen'],
   },
 };
 

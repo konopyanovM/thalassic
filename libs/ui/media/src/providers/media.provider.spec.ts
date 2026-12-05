@@ -46,10 +46,15 @@ describe('provideThalassicMediaConfig', () => {
     expect(config.video.compact).toEqual(DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT);
   });
 
-  it('keeps the volume control in the default compact layout and leaves picture in picture out', () => {
-    expect(DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT.controls).toEqual({
-      bottomStart: ['play', 'volume', 'time'],
-      bottomEnd: ['settings', 'fullscreen'],
+  it('arranges the default compact layout as phones are used to: play in the centre, settings above, the scrubber along the edge', () => {
+    expect(DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT).toEqual({
+      scrubber: 'edge',
+      controls: {
+        topEnd: ['settings'],
+        center: ['play'],
+        bottomStart: ['time'],
+        bottomEnd: ['fullscreen'],
+      },
     });
   });
 

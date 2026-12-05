@@ -27,12 +27,12 @@
     inset-inline: 0;
   }
 
-  // Run along an edge there is nothing beneath the track to reach into, so the
-  // whole of the 24px surface lies on the side away from the edge, and whatever
-  // sits there keeps that much clear of the track.
+  // Run along an edge, the surface reaches a little further above the track
+  // unless whatever lays the scrubber out says how much room there is.
+  // Beneath, it covers no more than the half of the thumb that hangs past the
+  // edge.
   &.tls-media-scrubber--edge::before {
     inset-block-start: calc(-1 * var(--tls-media-scrubber-reach-above, var(--spacing-5)));
-    inset-block-end: 0;
   }
 
   .track {
@@ -76,21 +76,32 @@
     }
   }
 
-  // Flush with an edge the track is a plain bar: rounded ends would leave
-  // notches in the corners it fills, and a thumb centred on the line would be
-  // cut in half by whatever clips the container. It thickens from the edge
-  // inward, so its origin is the edge.
-  &.tls-media-scrubber--edge .track {
-    border-radius: 0;
+  // Flush with an edge the track is a plain bar, squared where it meets the
+  // open picture and rounded only as the container's own corners are, which it
+  // reads from its box. Its thumb straddles the edge, half over whatever lies
+  // beyond, so nothing around the scrubber may clip it.
+  &.tls-media-scrubber--edge .track,
+  &.tls-media-scrubber--edge .track__fills {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+  }
 
-    transform-origin: bottom;
+  // A track that spans its container has no room beyond its ends, so the
+  // thumb keeps within them: its centre travels only across track − thumb,
+  // and the played length stops on that line, under the thumb's middle.
+  &.tls-media-scrubber--edge .track__played {
+    width: calc(
+      var(--tls-media-played, 0) * (100% - var(--tls-media-scrubber-thumb-size, 12px)) +
+        var(--tls-media-scrubber-thumb-size, 12px) / 2
+    );
+  }
 
-    &__fills {
-      border-radius: 0;
-    }
-
-    &__thumb {
-      display: none;
-    }
+  &.tls-media-scrubber--edge .track__thumb {
+    inset-inline-start: calc(
+      var(--tls-media-played, 0) * (100% - var(--tls-media-scrubber-thumb-size, 12px)) +
+        var(--tls-media-scrubber-thumb-size, 12px) / 2
+    );
   }
 }

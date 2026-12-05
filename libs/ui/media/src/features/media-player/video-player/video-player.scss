@@ -4,18 +4,31 @@
   position: relative;
 
   display: grid;
-  // The single track is pinned to the host's own size: with auto tracks a grid
-  // row grows to its items' content size, so footage whose natural height
-  // exceeds the host's (any medium taller than the host's ratio at full width)
-  // would stretch the row, be clipped by the host, and push the end-aligned
-  // controls out of view. A definite 100% track lets the items' height: 100%
-  // resolve against the host and leaves fitting to object-fit.
   grid-template-rows: 100%;
   grid-template-columns: 100%;
 
   aspect-ratio: var(--tls-media-aspect, 16 / 9);
 
-  overflow: hidden;
+  // The picture, and nothing else, is clipped to the player's shape. The
+  // controls are drawn over it unclipped, so one that sits on its very edge,
+  // as the thumb of a scrubber run along the bottom does, shows whole.
+  .picture {
+    grid-area: 1 / 1;
+
+    display: grid;
+    // The single track is pinned to the layer's own size: with auto tracks a
+    // grid row grows to its items' content size, so footage whose natural
+    // height exceeds the player's (any medium taller than the player's ratio
+    // at full width) would stretch the row and be cut off. A definite 100%
+    // track lets the items' height: 100% resolve against the layer and leaves
+    // fitting to object-fit.
+    grid-template-rows: 100%;
+    grid-template-columns: 100%;
+
+    border-radius: inherit;
+
+    overflow: hidden;
+  }
 
   .video {
     width: 100%;
@@ -101,6 +114,10 @@
     display: flex;
     flex-direction: column;
 
+    // Handed on to the bars, whose scrims are rounded at the picture's corners
+    // by it now that nothing clips the layer.
+    border-radius: inherit;
+
     view-transition-name: var(--tls-video-player-controls-transition-name, none);
 
     pointer-events: none;
@@ -149,57 +166,85 @@
       flex: 1 1 0;
     }
 
+    &--top {
+      border-start-start-radius: inherit;
+      border-start-end-radius: inherit;
+    }
+
     // Held to the bottom edge by its margin, with or without a bar above it.
     &--bottom {
       margin-block-start: auto;
 
       flex-direction: column;
       align-items: stretch;
+
+      border-end-start-radius: inherit;
+      border-end-end-radius: inherit;
     }
 
     // The scrubber runs flush with the picture's bottom and inline edges, so
     // the bar gives up its own inset and the row of controls takes it instead.
-    // The gap keeps the controls clear of the scrubber's pointer surface: the
-    // 20px it reaches above its track, plus the 4px by which a 36px control
-    // overflows once its touch target is expanded to 44px.
+    // The controls sit close over the track, as far off as the bar's own inset
+    // keeps them from the picture's other edges, and the scrubber's pointer
+    // surface reaches up exactly that far, so it meets them without covering
+    // any part of a control that is drawn.
     &--edge {
       padding: 0;
 
-      gap: var(--spacing-6);
+      gap: var(--tls-media-controls-padding, var(--spacing-3));
 
       .bar__row {
         padding: var(--tls-media-controls-padding, var(--spacing-3));
         padding-block-end: 0;
       }
+
+      // The track's ends take the picture's bottom corners, which the
+      // scrubber reads from its own box.
+      .bar__scrubber {
+        --tls-media-scrubber-reach-above: var(--tls-media-controls-padding, var(--spacing-3));
+
+        border-end-start-radius: inherit;
+        border-end-end-radius: inherit;
+      }
     }
+  }
+
+  // Controls for the centre of the picture, drawn larger than those along its
+  // edges: the place a thumb reaches without looking. The group is centred on
+  // the picture whatever the bars take up, and is only as large as its
+  // controls, so a press beside them still reaches the picture.
+  .center {
+    --tls-media-control-size: var(--tls-media-center-control-size, 56px);
+    --tls-media-icon-size: var(--tls-media-center-icon-size, 28px);
+
+    position: absolute;
+    inset: 0;
+
+    width: fit-content;
+    height: fit-content;
+
+    margin: auto;
+
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-5);
+
+    pointer-events: auto;
   }
 }
 
-// Where touch targets are expanded, the scrubber's pointer surface grows to
-// the touch target's full height on a coarse pointer. The room comes from the
-// side the layout keeps free. Above the controls, the surface stops a little
-// short of them beneath, as ever, and takes the rest from the picture above.
-// Along the edge it can only reach upward, so the controls stand further off:
-// the surface's reach, plus the little by which a control's own expanded
-// target overflows it.
+// Where touch targets are expanded, the pointer surface of a scrubber above
+// the controls grows to the touch target's full height on a coarse pointer. It
+// stops a little short of the controls beneath, as ever, and takes the rest
+// from the picture above, where nothing else answers. A scrubber along the
+// edge keeps its surface: all its room lies toward the controls, which would
+// have to stand further off the track to make way.
 :host-context([data-touch-targets='expanded']) {
   @media (pointer: coarse) {
-    .bar__scrubber {
+    .bar:not(.bar--edge) > .bar__scrubber {
       --tls-media-scrubber-reach-above: calc(
         var(--control-touch-target, 44px) - var(--tls-media-scrubber-height, 4px) - var(--spacing-1)
       );
-    }
-
-    .bar--edge {
-      gap: calc(
-        var(--control-touch-target, 44px) - var(--tls-media-scrubber-height, 4px) + var(--spacing-1)
-      );
-
-      .bar__scrubber {
-        --tls-media-scrubber-reach-above: calc(
-          var(--control-touch-target, 44px) - var(--tls-media-scrubber-height, 4px)
-        );
-      }
     }
   }
 }
@@ -217,10 +262,16 @@
 
   border-radius: 0;
 
-  // Filling the screen, the picture's bottom edge is the screen's, where a
-  // system gesture strip may lie; the scrubber is lifted clear of it.
+  // Filling the screen, the picture's edges are the screen's: there is nothing
+  // beyond them for a thumb to straddle, and a system gesture strip may lie
+  // along the bottom. The scrubber is drawn in from the edges instead, clear
+  // of both.
   .bar--edge {
-    padding-block-end: env(safe-area-inset-bottom);
+    padding-block-end: calc(env(safe-area-inset-bottom) + var(--spacing-3));
+
+    .bar__scrubber {
+      margin-inline: var(--tls-media-controls-padding, var(--spacing-3));
+    }
   }
 }
 

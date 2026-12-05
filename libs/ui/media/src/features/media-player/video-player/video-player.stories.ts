@@ -256,29 +256,16 @@ export const OwnChrome: Story = {
 };
 
 /**
- * One layout on a wide viewport and another at or below `sm`: the scrubber
- * above every control when there is room, and along the edge beneath the few a
- * narrow row holds. Narrow the viewport past the breakpoint to watch the player
- * change over.
+ * The player's own layouts at either width: one row of controls under the
+ * scrubber on a wide viewport, and at or below `sm` the compact arrangement,
+ * with play in the centre, settings in the top corner, and the scrubber along
+ * the edge. Narrow the viewport past the breakpoint to watch the player change
+ * over.
  */
 export const CompactLayout: Story = {
   decorators: [
     applicationConfig({
-      providers: [
-        provideViewport(),
-        provideThalassicMediaConfig({
-          video: {
-            compact: {
-              scrubber: 'edge',
-              controls: {
-                bottomStart: ['play', 'volume', 'time'],
-                bottomEnd: ['settings', 'fullscreen'],
-              },
-            },
-            compactBelow: 'sm',
-          },
-        }),
-      ],
+      providers: [provideViewport(), provideThalassicMediaConfig({ video: { compactBelow: 'sm' } })],
     }),
   ],
 };

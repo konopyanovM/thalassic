@@ -443,7 +443,7 @@ describe('VideoPlayer layout', () => {
             ...DEFAULT_MEDIA_PLAYER_CONFIG,
             video: {
               ...DEFAULT_VIDEO_PLAYER_CONFIG,
-              controls: { topStart: ['time'], topEnd: [], bottomStart: [], bottomEnd: [] },
+              controls: { topStart: ['time'], topEnd: [], center: [], bottomStart: [], bottomEnd: [] },
             },
           } satisfies MediaPlayerConfig,
         },
@@ -535,6 +535,32 @@ describe('VideoPlayer layout', () => {
 
     expect(bottom.classList).not.toContain('bar--edge');
     expect(scrubber.classList).not.toContain('tls-media-scrubber--edge');
+  });
+
+  it('draws the centre zone’s controls over the picture, apart from the bars', async () => {
+    const fixture = await setupLayout({ controls: { center: ['play'], bottomStart: ['time'] } });
+    const root = fixture.nativeElement as HTMLElement;
+    const center = root.querySelector('.chrome > .center');
+
+    expect(controlTags(center)).toEqual(['tls-media-play-toggle']);
+    expect(controlTags(root.querySelector('.bar__row'))).toEqual(['tls-media-time-display']);
+  });
+
+  it('draws no centre group for a layout with nothing in the centre', async () => {
+    const fixture = await setupLayout(undefined);
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.center')).toBeNull();
+  });
+
+  it('keeps the picture in a layer of its own, apart from the controls drawn over it', async () => {
+    const fixture = await setupLayout(undefined);
+    const root = fixture.nativeElement as HTMLElement;
+    const picture = root.querySelector('tls-video-player > .picture');
+    if (picture === null) throw new Error('picture layer not found');
+
+    expect(picture.querySelector('video')).not.toBeNull();
+    expect(picture.querySelector('.chrome')).toBeNull();
+    expect(root.querySelector('tls-video-player > .chrome')).not.toBeNull();
   });
 
   it('draws a control named twice in both places', async () => {
@@ -677,6 +703,21 @@ describe('VideoPlayer compact layout', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(rowTags(fixture)).toEqual(WIDE_ROW);
+  });
+
+  it('marks itself compact only while the compact layout applies, so a theme can tell the two apart', async () => {
+    configure('sm');
+    below.set(true);
+    const fixture = await setupLayout(undefined);
+    const player = (fixture.nativeElement as HTMLElement).querySelector(
+      'tls-video-player',
+    ) as HTMLElement;
+    expect(player.classList).toContain('tls-video-player--compact');
+
+    below.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(player.classList).not.toContain('tls-video-player--compact');
   });
 
   it('keeps the wide layout on a narrow viewport while no breakpoint is configured', async () => {
@@ -824,6 +865,37 @@ describe('VideoPlayer controls auto-hide', () => {
 
     video.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     video.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts shown controls away on a touch of the picture where play sits in the centre, without pausing', async () => {
+    const fixture = await setupLayout({ controls: { center: ['play'] } });
+    const { video } = parts(fixture);
+    const controller = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaController);
+    const toggle = vi.spyOn(controller, 'togglePlay');
+    startPlayback(fixture);
+    expect(hidden(fixture)).toBe(false);
+
+    video.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    video.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(toggle).not.toHaveBeenCalled();
+    expect(hidden(fixture)).toBe(true);
+  });
+
+  it('plays on a touch of the picture while paused, centre controls or not', async () => {
+    const fixture = await setupLayout({ controls: { center: ['play'] } });
+    const { video } = parts(fixture);
+    const controller = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaController);
+    const toggle = vi.spyOn(controller, 'togglePlay');
+
+    video.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    video.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 

@@ -26,6 +26,7 @@ describe('selectVideoPlayerLayout', () => {
     expect(layout.controls).toEqual({
       topStart: [],
       topEnd: [],
+      center: [],
       bottomStart: ['play'],
       bottomEnd: ['fullscreen'],
     });

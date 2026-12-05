@@ -19,6 +19,7 @@ describe('resolveVideoPlayerLayout', () => {
     expect(layout.controls).toEqual({
       topStart: [],
       topEnd: ['settings'],
+      center: [],
       bottomStart: [],
       bottomEnd: [],
     });
@@ -52,5 +53,18 @@ describe('resolveVideoPlayerLayout', () => {
     const base: VideoPlayerLayout = { ...DEFAULT_VIDEO_PLAYER_LAYOUT, chrome: OwnControl };
 
     expect(resolveVideoPlayerLayout(base, { scrubber: 'edge' }).chrome).toBe(OwnControl);
+  });
+
+  it('carries controls for the centre of the picture like those of any other zone', () => {
+    const layout = resolveVideoPlayerLayout(DEFAULT_VIDEO_PLAYER_LAYOUT, {
+      controls: { center: ['play'], bottomEnd: ['fullscreen'] },
+    });
+
+    expect(layout.controls.center).toEqual(['play']);
+    expect(layout.controls.bottomStart).toEqual([]);
+  });
+
+  it('keeps the centre empty by default', () => {
+    expect(DEFAULT_VIDEO_PLAYER_LAYOUT.controls.center).toEqual([]);
   });
 });
