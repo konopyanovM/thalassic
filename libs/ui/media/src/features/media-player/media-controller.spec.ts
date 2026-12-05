@@ -88,6 +88,50 @@ describe('MediaController read surface', () => {
     expect(controller.position()).toBe(0);
   });
 
+  it('knows no shape for the footage until the element reports its size', () => {
+    const { controller } = createAttached();
+
+    expect(controller.aspectRatio()).toBeNull();
+  });
+
+  it('reads the footage’s shape from its size, and again when the size changes', () => {
+    const { controller, media } = createAttached();
+    media.videoWidth = 1936;
+    media.videoHeight = 1072;
+    media.fire('loadedmetadata');
+    expect(controller.aspectRatio()).toBeCloseTo(1936 / 1072, 6);
+
+    // A stream that switches to a rendition of another size reports it so.
+    media.videoWidth = 640;
+    media.videoHeight = 480;
+    media.fire('resize');
+    expect(controller.aspectRatio()).toBeCloseTo(4 / 3, 6);
+  });
+
+  it('forgets the footage’s shape when the element empties for another source', () => {
+    const { controller, media } = createAttached();
+    media.videoWidth = 1936;
+    media.videoHeight = 1072;
+    media.fire('loadedmetadata');
+
+    media.videoWidth = 0;
+    media.videoHeight = 0;
+    media.fire('emptied');
+
+    expect(controller.aspectRatio()).toBeNull();
+  });
+
+  it('reads the shape of footage already loaded when the element is attached', () => {
+    const media = new FakeMediaElement();
+    media.videoWidth = 1280;
+    media.videoHeight = 720;
+    const controller = runInInjectionContext(TestBed.inject(Injector), () => new MediaController());
+
+    controller.attach(media as unknown as HTMLMediaElement);
+
+    expect(controller.aspectRatio()).toBeCloseTo(16 / 9, 6);
+  });
+
   it('derives the one-of-N media state', () => {
     const { controller, media } = createAttached();
     media.fire('waiting');

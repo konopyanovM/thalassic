@@ -73,4 +73,15 @@ describe('provideThalassicMediaConfig', () => {
     expect(config.video.compact).toEqual({ scrubber: 'edge' });
     expect(config.video.scrubber).toBe('above');
   });
+
+  it('lets nearly fitting footage fill the frame by default, within a tolerance an app may change', () => {
+    TestBed.configureTestingModule({ providers: [provideThalassicMediaConfig()] });
+    expect(TestBed.inject(MEDIA_PLAYER_CONFIG).video.fillTolerance).toBe(0.03);
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideThalassicMediaConfig({ video: { fillTolerance: 0 } })],
+    });
+    expect(TestBed.inject(MEDIA_PLAYER_CONFIG).video.fillTolerance).toBe(0);
+  });
 });

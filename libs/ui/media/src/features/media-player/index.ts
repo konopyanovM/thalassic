@@ -1,3 +1,4 @@
+export * from './fills-frame';
 export * from './media-player.types';
 export * from './media-player.config';
 export * from './media-player.token';

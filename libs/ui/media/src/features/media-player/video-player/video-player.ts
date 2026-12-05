@@ -23,6 +23,7 @@ import { ViewportService } from '@thalassic/core';
 import { Icon, Loader, systemIcon } from '@thalassic/ui';
 import { MediaScrubber } from '../controls/scrubber/scrubber';
 import { injectHasMediaSettings } from '../controls/settings-menu/inject-has-media-settings';
+import { fillsFrame } from '../fills-frame';
 import { FullscreenController } from '../fullscreen-controller';
 import { MediaChromeController } from '../media-chrome-controller';
 import { MediaController } from '../media-controller';
@@ -149,6 +150,10 @@ export class VideoPlayer {
 
   // State
   private readonly _videoElement = viewChild.required<ElementRef<HTMLVideoElement>>('videoElement');
+  /** The layer the footage is framed in, whose shape is what the footage's is compared with. */
+  private readonly _picture = viewChild.required<ElementRef<HTMLElement>>('picture');
+  /** The frame's shape, its width over its height, as last laid out; null until it has been, or where it has no size. */
+  private readonly _frameAspectRatio = signal<number | null>(null);
   private readonly _pointerIdle = signal(false);
   /**
    * Whether focus is inside the player and the keyboard put it there. Focus a
@@ -203,6 +208,19 @@ export class VideoPlayer {
     if (compactBelow === null || !this._viewportService) return false;
     return this._viewportService.isBelow(compactBelow)();
   });
+  /**
+   * Whether the footage fills its frame, cropped by a sliver, rather than
+   * being shown whole: so when its shape is within the configured tolerance of
+   * the frame's, which changes with the frame, as when the player fills a
+   * screen.
+   */
+  protected readonly footageFillsFrame: Signal<boolean> = computed(() =>
+    fillsFrame(
+      this._controller.aspectRatio(),
+      this._frameAspectRatio(),
+      this._config.video.fillTolerance,
+    ),
+  );
   /** The component drawn in place of the bars and the scrubber, `null` while the layout draws them. */
   protected readonly chrome: Signal<Type<unknown> | null> = computed(() => this._layout().chrome);
   /**
@@ -274,6 +292,7 @@ export class VideoPlayer {
       this._controller.attach(videoElement);
       this._fullscreenController.attach(this._host.nativeElement, videoElement);
       this._attached.set(true);
+      this._observeFrame();
     });
     // Re-runs whenever `source` (or `title`) changes after attach — not just once
     // at startup — so swapping either input mid-lifetime reaches the media element.
@@ -424,6 +443,21 @@ export class VideoPlayer {
   }
 
   // Private methods
+  /**
+   * Follows the shape of the picture's frame for as long as the player lives.
+   * Where the environment has no ResizeObserver the shape stays unknown, and
+   * the footage is shown whole.
+   */
+  private _observeFrame(): void {
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(entries => {
+      const { width, height } = entries[0].contentRect;
+      this._frameAspectRatio.set(width > 0 && height > 0 ? width / height : null);
+    });
+    observer.observe(this._picture().nativeElement);
+    this._destroyRef.onDestroy(() => observer.disconnect());
+  }
+
   /** What the click a press ends in does in place of playing or pausing, read before the press itself counts as activity. */
   private _intentOf(event: PointerEvent): 'reveal' | 'dismiss' | null {
     if (event.pointerType !== 'touch') return null;

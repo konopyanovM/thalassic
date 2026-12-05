@@ -34,6 +34,7 @@ export class MediaController {
   private readonly _textTracks = signal<MediaTextTrack[]>([]);
   private readonly _scrubbing = signal(false);
   private readonly _scrubTime = signal(0);
+  private readonly _aspectRatio = signal<number | null>(null);
 
   public readonly playing: Signal<boolean> = this._playing.asReadonly();
   /**
@@ -54,6 +55,12 @@ export class MediaController {
   public readonly state: Signal<mediaState> = this._state.asReadonly();
   public readonly error: Signal<MediaError | null> = this._error.asReadonly();
   public readonly textTracks: Signal<MediaTextTrack[]> = this._textTracks.asReadonly();
+  /**
+   * The footage's own shape, its width over its height in pixels, as the
+   * element reports it. Null for audio, and for a video until its size is
+   * known, which comes with its metadata, before any frame is shown.
+   */
+  public readonly aspectRatio: Signal<number | null> = this._aspectRatio.asReadonly();
 
   // Public methods
   public attach(media: HTMLMediaElement): void {
@@ -76,7 +83,11 @@ export class MediaController {
       this._syncDuration(media);
       this._syncBuffered(media);
       this._syncTextTracks(media);
+      this._syncAspectRatio(media);
     });
+    // A video element reports a change of its footage's size, as when a stream
+    // moves to a rendition of another shape.
+    this._listen(media, 'resize', () => this._syncAspectRatio(media));
     this._listen(media, 'progress', () => this._syncBuffered(media));
     this._listen(media, 'volumechange', () => {
       this._volume.set(media.volume);
@@ -97,6 +108,7 @@ export class MediaController {
       this._state.set('idle');
       this._playing.set(false);
       this._hasShownFrame.set(false);
+      this._aspectRatio.set(null);
     });
     this._listen(media, 'error', () => {
       this._error.set(media.error);
@@ -259,6 +271,7 @@ export class MediaController {
     this._syncTime(media);
     this._syncBuffered(media);
     this._syncTextTracks(media);
+    this._syncAspectRatio(media);
     this._volume.set(media.volume);
     this._muted.set(media.muted);
     this._rate.set(media.playbackRate);
@@ -280,6 +293,21 @@ export class MediaController {
 
   private _syncDuration(media: HTMLMediaElement): void {
     this._duration.set(Number.isFinite(media.duration) ? media.duration : 0);
+  }
+
+  /**
+   * Reads the footage's shape from the pixel size a video element reports.
+   * An audio element reports none, and a video element reports nought by
+   * nought until its metadata is in: either way there is no shape yet.
+   */
+  private _syncAspectRatio(media: HTMLMediaElement): void {
+    const width = 'videoWidth' in media ? media.videoWidth : 0;
+    const height = 'videoHeight' in media ? media.videoHeight : 0;
+    if (typeof width !== 'number' || typeof height !== 'number' || width <= 0 || height <= 0) {
+      this._aspectRatio.set(null);
+      return;
+    }
+    this._aspectRatio.set(width / height);
   }
 
   private _syncBuffered(media: HTMLMediaElement): void {

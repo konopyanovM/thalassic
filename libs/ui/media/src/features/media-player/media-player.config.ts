@@ -1,5 +1,6 @@
 import {
   DEFAULT_CONTROLS_HIDE_DELAY,
+  DEFAULT_FILL_TOLERANCE,
   DEFAULT_RATE_OPTIONS,
   DEFAULT_SEEK_STEP,
 } from './media-player.constants';
@@ -60,6 +61,14 @@ export interface VideoPlayerConfig extends VideoPlayerLayout {
    * viewport (`provideViewport()`).
    */
   compactBelow: breakpoint | null;
+  /**
+   * How far the footage may be from the shape of the player's frame and still
+   * fill it, losing a sliver along two edges, as a fraction of the frame's
+   * shape: `0.03` allows 3%. Footage further off is shown whole, with bars
+   * beside it. `0` shows everything whole but footage of exactly the frame's
+   * shape.
+   */
+  fillTolerance: number;
 }
 
 /**
@@ -108,6 +117,7 @@ export const DEFAULT_VIDEO_PLAYER_CONFIG: VideoPlayerConfig = {
   compact: DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT,
   /** Off until an app names the width at which its layout turns compact. */
   compactBelow: null,
+  fillTolerance: DEFAULT_FILL_TOLERANCE,
 };
 
 export const DEFAULT_MEDIA_PLAYER_CONFIG: MediaPlayerConfig = {

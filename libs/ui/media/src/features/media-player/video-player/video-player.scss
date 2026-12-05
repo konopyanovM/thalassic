@@ -37,6 +37,12 @@
     grid-area: 1 / 1;
 
     object-fit: contain;
+
+    // Footage of nearly the frame's shape fills it instead, at the cost of a
+    // sliver along two edges, where shown whole it would leave two thin bars.
+    &--fill {
+      object-fit: cover;
+    }
   }
 
   // Framed as the video is by default, so nothing moves when playback takes

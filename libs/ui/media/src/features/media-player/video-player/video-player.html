@@ -1,9 +1,10 @@
 <!-- The picture is clipped to the player's shape in a layer of its own, so
      that the controls drawn over it are free to reach past its edge. -->
-<div class="picture">
+<div #picture class="picture">
   <video
     #videoElement
     class="video"
+    [class.video--fill]="footageFillsFrame()"
     [attr.preload]="preload()"
     [muted]="muted()"
     [loop]="loop()"

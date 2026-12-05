@@ -15,3 +15,10 @@ export const VOLUME_STEP = 0.05;
  * keyboard seek; presses within the window accumulate into one total.
  */
 export const SEEK_FEEDBACK_DURATION = 800;
+
+/**
+ * How far footage may be from the shape of its frame and still fill it, as a
+ * fraction of the frame's shape. Wide enough for the sizes encoders round
+ * footage to, and small enough that what is cut away goes unseen.
+ */
+export const DEFAULT_FILL_TOLERANCE = 0.03;

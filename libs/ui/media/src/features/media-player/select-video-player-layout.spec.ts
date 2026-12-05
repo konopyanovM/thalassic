@@ -1,8 +1,12 @@
-import { DEFAULT_VIDEO_PLAYER_LAYOUT, VideoPlayerConfig } from './media-player.config';
+import {
+  DEFAULT_VIDEO_PLAYER_CONFIG,
+  DEFAULT_VIDEO_PLAYER_LAYOUT,
+  VideoPlayerConfig,
+} from './media-player.config';
 import { selectVideoPlayerLayout } from './select-video-player-layout';
 
 const CONFIG: VideoPlayerConfig = {
-  ...DEFAULT_VIDEO_PLAYER_LAYOUT,
+  ...DEFAULT_VIDEO_PLAYER_CONFIG,
   compact: { scrubber: 'edge', controls: { bottomStart: ['play'], bottomEnd: ['fullscreen'] } },
   compactBelow: 'sm',
 };

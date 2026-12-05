@@ -936,3 +936,101 @@ describe('VideoPlayer controls auto-hide', () => {
     expect(hidden(fixture)).toBe(false);
   });
 });
+
+describe('VideoPlayer footage fit', () => {
+  /** Reports a size for the picture's frame to every observer the player made, as a resize would. */
+  let reportFrame: ((width: number, height: number) => void)[] = [];
+
+  beforeEach(() => {
+    reportFrame = [];
+    // The test DOM has no ResizeObserver; each one made here is kept so a test
+    // can report the frame's size through it.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        public readonly observe = vi.fn();
+        public readonly disconnect = vi.fn();
+
+        constructor(callback: (entries: { contentRect: { width: number; height: number } }[]) => void) {
+          reportFrame.push((width, height) => callback([{ contentRect: { width, height } }]));
+        }
+      },
+    );
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Gives the frame a size, then the footage one, as the element would report it with its metadata. */
+  const shape = (
+    fixture: ComponentFixture<unknown>,
+    frame: [number, number] | null,
+    footage: [number, number] | null,
+  ): HTMLVideoElement => {
+    const video = (fixture.nativeElement as HTMLElement).querySelector('video') as HTMLVideoElement;
+    if (frame) for (const report of reportFrame) report(frame[0], frame[1]);
+    if (footage) {
+      Object.defineProperty(video, 'videoWidth', { value: footage[0], configurable: true });
+      Object.defineProperty(video, 'videoHeight', { value: footage[1], configurable: true });
+      video.dispatchEvent(new Event('loadedmetadata'));
+    }
+    fixture.detectChanges();
+    return video;
+  };
+
+  it('fills the frame with footage of nearly its shape', async () => {
+    const fixture = await setupLayout(undefined);
+
+    const video = shape(fixture, [1600, 900], [1936, 1072]);
+
+    expect(video.classList).toContain('video--fill');
+  });
+
+  it('shows footage of another shape whole', async () => {
+    const fixture = await setupLayout(undefined);
+
+    const video = shape(fixture, [1600, 900], [640, 480]);
+
+    expect(video.classList).not.toContain('video--fill');
+  });
+
+  it('shows the footage whole until both its shape and the frame’s are known', async () => {
+    const fixture = await setupLayout(undefined);
+
+    expect(shape(fixture, [1600, 900], null).classList).not.toContain('video--fill');
+
+    TestBed.resetTestingModule();
+    const other = await setupLayout(undefined);
+    reportFrame = [];
+    expect(shape(other, null, [1936, 1072]).classList).not.toContain('video--fill');
+  });
+
+  it('fits the footage whole again when the frame takes another shape', async () => {
+    const fixture = await setupLayout(undefined);
+    const video = shape(fixture, [1600, 900], [1936, 1072]);
+    expect(video.classList).toContain('video--fill');
+
+    // A screen the player fills is rarely the footage's shape.
+    shape(fixture, [1600, 1000], null);
+
+    expect(video.classList).not.toContain('video--fill');
+  });
+
+  it('shows nearly fitting footage whole where no difference is tolerated', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MEDIA_PLAYER_CONFIG,
+          useValue: {
+            ...DEFAULT_MEDIA_PLAYER_CONFIG,
+            video: { ...DEFAULT_VIDEO_PLAYER_CONFIG, fillTolerance: 0 },
+          } satisfies MediaPlayerConfig,
+        },
+      ],
+    });
+    const fixture = await setupLayout(undefined);
+
+    const video = shape(fixture, [1600, 900], [1936, 1072]);
+
+    expect(video.classList).not.toContain('video--fill');
+  });
+});

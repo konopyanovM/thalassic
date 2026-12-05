@@ -15,6 +15,9 @@ export class FakeMediaElement extends EventTarget {
   public paused = true;
   public error: MediaError | null = null;
   public readyState = 0;
+  /** The footage's pixel size, which only a video element reports; nought until its metadata is in. */
+  public videoWidth = 0;
+  public videoHeight = 0;
 
   private _bufferedRanges: TimeRange[] = [];
 

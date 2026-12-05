@@ -1,5 +1,6 @@
 import { EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { breakpoint, deepMerge } from '@thalassic/core';
+import { DEFAULT_FILL_TOLERANCE } from '../features/media-player/media-player.constants';
 import {
   DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT,
   DEFAULT_MEDIA_PLAYER_CONFIG,
@@ -18,6 +19,8 @@ import { resolveVideoPlayerLayout } from '../features/media-player/resolve-video
 export interface VideoPlayerConfigOverride extends AdaptiveVideoPlayerLayoutOverride {
   /** Breakpoint at or below which the compact layout applies; `null`, the default, keeps one layout at every width. */
   compactBelow?: breakpoint | null;
+  /** How far footage may be from the frame's shape and still fill it, as a fraction; `0` always shows it whole. */
+  fillTolerance?: number;
 }
 
 /** Consumer-facing override shape: every field optional, `labels` deep-partial. */
@@ -45,7 +48,11 @@ export const provideThalassicMediaConfig = (
   // The layout is resolved apart from the rest: a deep merge would combine its
   // controls zone by zone, where an override replaces them whole.
   const { video = {}, ...rest } = config;
-  const { compact = DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT, compactBelow = null } = video;
+  const {
+    compact = DEFAULT_COMPACT_VIDEO_PLAYER_LAYOUT,
+    compactBelow = null,
+    fillTolerance = DEFAULT_FILL_TOLERANCE,
+  } = video;
 
   return makeEnvironmentProviders([
     {
@@ -58,6 +65,7 @@ export const provideThalassicMediaConfig = (
           ...resolveVideoPlayerLayout(DEFAULT_VIDEO_PLAYER_LAYOUT, video),
           compact,
           compactBelow,
+          fillTolerance,
         },
       } satisfies MediaPlayerConfig,
     },
