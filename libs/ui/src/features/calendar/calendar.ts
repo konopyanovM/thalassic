@@ -14,6 +14,7 @@ import {
   OutputEmitterRef,
   Signal,
   TemplateRef,
+  viewChild,
 } from '@angular/core';
 import {
   addDays,
@@ -21,7 +22,6 @@ import {
   addWeeks,
   Day,
   eachDayOfInterval,
-  endOfMonth,
   endOfWeek,
   isAfter,
   isSameDay,
@@ -45,14 +45,13 @@ import { ToggleGroup } from '../form/toggle-group';
 import { Icon } from '../icon';
 import { NOW_REFRESH_INTERVAL_MS } from '../../constants';
 import { createDaySignal, createNowSignal } from '../../utils';
-import { buildMonthWindow } from './build-month-window';
 import { CalendarAgendaView } from './calendar-agenda-view';
 import { CalendarMonthView } from './calendar-month-view';
 import { CalendarTimeGrid } from './calendar-time-grid';
 import { CalendarLabels } from './calendar.config';
+import { calendarVisibleRange } from './calendar-visible-range';
 import {
   DAY_TITLE_OPTIONS,
-  DAYS_PER_WEEK,
   MONTH_TITLE_FORMAT,
   NO_PEEK_WEEKS,
   WEEK_TITLE_OPTIONS,
@@ -65,6 +64,7 @@ import {
   CalendarEvent,
   CalendarEventContext,
   CalendarHeaderContext,
+  calendarOutsideDays,
   calendarPageStep,
   CalendarPeekWeeks,
   CalendarRange,
@@ -164,6 +164,35 @@ export class Calendar {
     CalendarPeekWeeks,
     number | CalendarPeekWeeks
   > = input(NO_PEEK_WEEKS, { transform: resolvePeekWeeks });
+  /**
+   * Whether the month grid draws the days of the neighbouring months around the month's own.
+   * Hidden, those cells are blank and inert, the grid spans only the weeks holding the month
+   * (peek weeks do not apply), and `rangeChange` reports the month proper. Months that hide
+   * their outside days differ in row count, and the days of the neighbouring months in their
+   * edge weeks are drawn blank, so there is no continuous run of rows to travel: a change of
+   * month swaps the grid in place without scrolling, and `swipeNavigation` has no effect.
+   */
+  public readonly outsideDays: InputSignal<calendarOutsideDays> =
+    input<calendarOutsideDays>('show');
+  /**
+   * Collapses the month grid to the week row holding this day, below the weekday headings, and
+   * unfolds it back to the whole month once it returns to null — the default. The week keeps
+   * the month's cells, selection, marks and density, and draws all seven of its days whatever
+   * `outsideDays` says, so a week that straddles two months never reads as cut short. While
+   * collapsed, `rangeChange` reports that week, `swipeNavigation` has no effect, and a change
+   * of `activeDate` swaps the grid in place. The week is the one holding the day, so keep
+   * `activeDate` in the day's month for the title to name it.
+   *
+   * The built-in header hides its previous, next and Today buttons while collapsed, since
+   * `collapsedTo` is an input the calendar cannot move and paging `activeDate` alone would leave
+   * the row on the old week under a title naming another month; the title stays. A consumer
+   * that wants paging while collapsed drives both `activeDate` and `collapsedTo` from its own
+   * header, through `headerTemplate` or outside the calendar.
+   *
+   * With `fitHeight` on, the one row stretches to the host's full height; turn `fitHeight` off
+   * while collapsed for a strip at its own height.
+   */
+  public readonly collapsedTo: InputSignal<Date | null> = input<Date | null>(null);
   /** Accessible name forwarded to the active view's grid. */
   public readonly ariaLabel = input<string | undefined>(undefined);
   /**
@@ -212,6 +241,9 @@ export class Calendar {
   protected readonly headerTemplate =
     contentChild<TemplateRef<CalendarHeaderContext>>('headerTemplate');
 
+  /** The month view while it is the active view; absent in every other. */
+  private readonly _monthView = viewChild(CalendarMonthView);
+
   /** Today, so the "Today" affordance stays correct across midnight. */
   private readonly _today = createDaySignal(createNowSignal(NOW_REFRESH_INTERVAL_MS));
 
@@ -246,10 +278,15 @@ export class Calendar {
     () => this.showViewSwitcher() && this.views().length > 1,
   );
 
+  /** Whether the built-in header offers paging; a collapsed grid stays on its week, so it does not. */
+  protected readonly showsNavigation: Signal<boolean> = computed(
+    () => this.showNavigation() && this.collapsedTo() === null,
+  );
+
   /** Suppresses the header wrapper once every part it would hold is hidden. */
   protected readonly showsHeader: Signal<boolean> = computed(
     () =>
-      this.showHeader() && (this.showNavigation() || this.showTitle() || this.showsViewSwitcher()),
+      this.showHeader() && (this.showsNavigation() || this.showTitle() || this.showsViewSwitcher()),
   );
 
   /** Whether an earlier period holds a day that can be picked; false at the one holding `minDate`. */
@@ -313,33 +350,16 @@ export class Calendar {
     today: () => this.today(),
   }));
 
-  protected readonly visibleRange: Signal<CalendarRange> = computed(() => {
-    const activeDate = this.activeDate();
-    const weekStartsOn = this.resolvedWeekStartsOn();
-
-    switch (this.view()) {
-      case 'week': {
-        const { start, end } = this._weekBounds(activeDate);
-        return { start, end: startOfDay(addDays(end, 1)) };
-      }
-      case 'day': {
-        const start = startOfDay(activeDate);
-        return { start, end: addDays(start, 1) };
-      }
-      case 'agenda': {
-        // The agenda lists the calendar month proper, not the padded grid window.
-        return {
-          start: startOfMonth(activeDate),
-          end: startOfDay(addDays(endOfMonth(activeDate), 1)),
-        };
-      }
-      default: {
-        // The month grid's whole window, peek weeks included, so every day it draws is covered.
-        const { start, weekCount } = buildMonthWindow(activeDate, weekStartsOn, this.peekWeeks());
-        return { start, end: addDays(start, weekCount * DAYS_PER_WEEK) };
-      }
-    }
-  });
+  protected readonly visibleRange: Signal<CalendarRange> = computed(() =>
+    calendarVisibleRange({
+      view: this.view(),
+      activeDate: this.activeDate(),
+      weekStartsOn: this.resolvedWeekStartsOn(),
+      peekWeeks: this.peekWeeks(),
+      outsideDays: this.outsideDays(),
+      collapsedTo: this.collapsedTo(),
+    }),
+  );
 
   /** Day columns fed to the time-grid: a full week for `week`, a single day for `day`. */
   protected readonly timeGridDays: Signal<Date[]> = computed(() => {
@@ -377,6 +397,15 @@ export class Calendar {
   /** Snaps the anchor date back to today. */
   public today(): void {
     this.activeDate.set(startOfDay(new Date()));
+  }
+
+  /**
+   * Returns keyboard focus to the cell of `date` in the month view, so a panel opened from a day
+   * can hand focus back to it. Does nothing in any other view or for a day the grid does not draw.
+   */
+  public focusDate(date: Date): void {
+    const monthView = this._monthView();
+    if (monthView) monthView.focusDate(date);
   }
 
   // Protected methods

@@ -1,4 +1,5 @@
 import { buildMonthWindow } from './build-month-window';
+import { NO_PEEK_WEEKS } from './calendar.constants';
 
 /** Monday-start: August 2026 opens on Sat the 1st, so its window starts Mon Jul 27. */
 const MONDAY = 1;
@@ -41,5 +42,18 @@ describe('buildMonthWindow', () => {
       start: new Date(2026, 6, 19),
       weekCount: 8,
     });
+  });
+
+  it('spans only the weeks holding the month when outside days are hidden', () => {
+    // Feb 2026 opens on a Sunday and has 28 days.
+    expect(buildMonthWindow(new Date(2026, 1, 10), 0, NO_PEEK_WEEKS, 'hide').weekCount).toBe(4);
+    expect(buildMonthWindow(new Date(2026, 1, 10), 1, NO_PEEK_WEEKS, 'hide').weekCount).toBe(5);
+    expect(buildMonthWindow(new Date(2026, 7, 10), 1, NO_PEEK_WEEKS, 'hide').weekCount).toBe(6);
+  });
+
+  it('ignores peek weeks when outside days are hidden', () => {
+    const window = buildMonthWindow(new Date(2026, 1, 10), 0, { before: 1, after: 1 }, 'hide');
+    expect(window.weekCount).toBe(4);
+    expect(window.start).toEqual(new Date(2026, 1, 1));
   });
 });

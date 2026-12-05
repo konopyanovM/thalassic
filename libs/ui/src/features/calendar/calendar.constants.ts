@@ -3,7 +3,10 @@ import { CalendarPeekWeeks, calendarView } from './calendar.types';
 /** Days in a calendar week. */
 export const DAYS_PER_WEEK = 7;
 
-/** Week rows a month's own window spans, fixed so the grid's height never reflows between months. */
+/**
+ * Week rows a month's own window spans while its outside days are shown, fixed so the grid's
+ * height never reflows between months. A month that hides them spans only the weeks it needs.
+ */
 export const MONTH_GRID_ROWS = 6;
 
 /** A month grid drawn as its own rows alone, with no week beyond them on either edge. */
@@ -85,6 +88,21 @@ export const MONTH_GRID_OFFSET_PROPERTY = '--tls-calendar-grid-offset';
 
 /** Custom property the resting week-row height is pinned to while the grid is widened, in px. */
 export const MONTH_GRID_ROW_HEIGHT_PROPERTY = '--tls-calendar-scroll-row-height';
+
+/** Custom property the month grid's rows are held to while it folds to one week or back, in px. */
+export const MONTH_FOLD_ROW_HEIGHT_PROPERTY = '--tls-calendar-fold-row-height';
+
+/** Custom property the month grid travels by while it folds to one week or back, in px. */
+export const MONTH_FOLD_OFFSET_PROPERTY = '--tls-calendar-fold-offset';
+
+/** Month view modifier holding the grid to the geometry a fold writes. */
+export const MONTH_FOLDING_CLASS = 'tls-calendar-month-view--folding';
+
+/** Month view modifier that plays a fold from the end it was held at to the one it lands on. */
+export const MONTH_FOLD_MOVING_CLASS = 'tls-calendar-month-view--fold-moving';
+
+/** Week row modifier for the row a fold lands on, drawn as the grid's last row. */
+export const MONTH_FOLDED_ROW_CLASS = 'tls-calendar-month-view__week--folded';
 
 /** Views that prefix an event chip with its start time; the month grid shows the title alone. */
 export const TIME_AWARE_VIEWS: calendarView[] = ['week', 'day', 'agenda'];

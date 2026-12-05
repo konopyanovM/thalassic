@@ -13,6 +13,22 @@
   initial-value: 0px;
 }
 
+// Height every week row is held to while the grid folds down to one week or back out of it,
+// and the travel that carries the rows above that week up under the weekday headings. Both
+// transition between the two ends the component measures and writes, so they are registered to
+// interpolate, and as non-inheriting so the writes restyle the grid alone.
+@property --tls-calendar-fold-row-height {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tls-calendar-fold-offset {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 .tls-calendar-month-view {
   // Lane geometry shared by the cell height and the bar overlay. The day-number reservation
   // clears the cell's top padding plus today's circle, so bars never overlap the number.
@@ -115,6 +131,13 @@
     // The grid's own border already closes the bottom of the last week.
     &:last-child .tls-calendar-month-view__day {
       border-block-end: none;
+    }
+
+    // The row a fold lands on stands as the last week, its lower line giving way to the
+    // viewport's own edge. Cleared through its colour rather than its style, so the line fades
+    // as the rows below fold away and the row ends the fold drawn as it rests.
+    &--folded .tls-calendar-month-view__day {
+      border-block-end-color: transparent;
     }
   }
 
@@ -261,6 +284,14 @@
 
         color: var(--tls-calendar-outside-color, var(--color-outline));
       }
+    }
+
+    // A hidden outside day: it keeps its column in the week but draws no fill, number or
+    // marks, so the month reads as only its own days.
+    &--blank {
+      background-color: transparent;
+
+      cursor: default;
     }
 
     // A day that cannot be picked: its number recedes to the ink every unavailable control
@@ -483,7 +514,9 @@
       flex: 1;
     }
 
-    .tls-calendar-month-view__grid:not(.tls-calendar-month-view__grid--dragging):not(
+    // A fold holds the rows at the heights it writes instead (see `--folding`).
+    &:not(.tls-calendar-month-view--folding)
+      .tls-calendar-month-view__grid:not(.tls-calendar-month-view__grid--dragging):not(
         .tls-calendar-month-view__grid--settling
       ) {
       height: 100%;
@@ -518,6 +551,49 @@
         var(--tls-calendar-peek-extent-before),
         var(--tls-calendar-peek-extent-after)
       );
+    }
+  }
+
+  // The month folding down to one week row or back out of it: the viewport holds the height the
+  // component writes, every row the row height it writes, and the grid travels by the offset it
+  // writes, so the rows above the week slide up under the weekday headings while the viewport's
+  // lower edge closes over the rows below. Declared last so the held rows win over the dense
+  // and square layouts' row sizing, which matches with the same specificity.
+  &--folding {
+    .tls-calendar-month-view__viewport {
+      // A fitted viewport grows to fill its host; a fold holds it to the height written.
+      flex: none;
+    }
+
+    .tls-calendar-month-view__grid {
+      grid-auto-rows: var(--tls-calendar-fold-row-height);
+
+      transform: translateY(var(--tls-calendar-fold-offset));
+    }
+  }
+
+  // The fold playing out from the end it was held at to the one it lands on: a region resizing
+  // in place, so it eases both ways. It shows nothing the week row does not show at rest, so it
+  // plays at the full motion level alone, and the grid swaps at once below it.
+  &--fold-moving {
+    @include mixins.motion(full) {
+      .tls-calendar-month-view__viewport {
+        transition: height var(--motion-default) var(--motion-ease-in-out);
+      }
+
+      .tls-calendar-month-view__grid {
+        transition:
+          --tls-calendar-fold-row-height var(--motion-default) var(--motion-ease-in-out),
+          --tls-calendar-fold-offset var(--motion-default) var(--motion-ease-in-out);
+      }
+
+      // The day's own fades keep their pace; its lower line fades with the fold.
+      .tls-calendar-month-view__day {
+        transition:
+          background-color var(--motion-fast) var(--motion-ease-in-out),
+          color var(--motion-fast) var(--motion-ease-in-out),
+          border-block-end-color var(--motion-default) var(--motion-ease-in-out);
+      }
     }
   }
 }

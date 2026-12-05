@@ -14,6 +14,7 @@ import {
   output,
   OutputEmitterRef,
   Renderer2,
+  RendererStyleFlags2,
   signal,
   Signal,
   TemplateRef,
@@ -24,6 +25,7 @@ import {
 import { Grid, GridCell, GridRow } from '@angular/aria/grid';
 import {
   DEFAULT_PAN_CONFIG,
+  MotionService,
   PAGING_COMMIT_RATIO,
   PAGING_EDGE_RESISTANCE,
   PAGING_FLICK_VELOCITY,
@@ -42,16 +44,20 @@ import {
   format,
   isSameDay,
   isSameMonth,
+  isSameWeek,
+  startOfWeek,
 } from 'date-fns';
 import { DragMotion, DragMotionSurface, drawnTranslation } from '../../abstract/drag-motion';
 import { LOCALE_CONFIG, localeFormatOptions } from '../../abstract/locale';
+import { whenAnimationsFinish } from '../../abstract/overlay';
 import { NOW_REFRESH_INTERVAL_MS } from '../../constants';
 import { createDaySignal, createNowSignal, rotateWeekDays } from '../../utils';
 import { RippleDirective } from '../ripple';
-import { assignWeekLanes } from './assign-week-lanes';
+import { assignWeekLanes, WeekEventSegment } from './assign-week-lanes';
 import { buildMonthDragPlan, MonthDragPlan } from './build-month-drag-plan';
 import { buildMonthScrollPlan } from './build-month-scroll-plan';
 import { buildMonthWindow, MonthWindow } from './build-month-window';
+import { CalendarDayCell } from './calendar-day-cell';
 import { CalendarEventItem } from './calendar-event';
 import { fitLanes } from './fit-lanes';
 import { isDayAvailable } from './is-day-available';
@@ -59,6 +65,11 @@ import {
   DAY_NUMBER_FORMAT,
   DAYS_PER_WEEK,
   MAX_DAY_MARKERS,
+  MONTH_FOLD_MOVING_CLASS,
+  MONTH_FOLD_OFFSET_PROPERTY,
+  MONTH_FOLD_ROW_HEIGHT_PROPERTY,
+  MONTH_FOLDED_ROW_CLASS,
+  MONTH_FOLDING_CLASS,
   MONTH_GRID_OFFSET_PROPERTY,
   MONTH_GRID_ROW_HEIGHT_PROPERTY,
   NO_PEEK_WEEKS,
@@ -72,6 +83,7 @@ import {
   CalendarEventContext,
   calendarPageStep,
   CalendarPeekWeeks,
+  calendarOutsideDays,
 } from './calendar.types';
 
 /** A dot marking one of a day's events in the dense layout, tinted by that event's color. */
@@ -86,6 +98,10 @@ interface MonthDay {
   date: Date;
   dayNumber: string;
   inCurrentMonth: boolean;
+  /** Drawn set back from the month's own days, as a day of a neighbouring month. */
+  isOutside: boolean;
+  /** A cell of a hidden outside day: it holds a place in the week and draws nothing. */
+  isBlank: boolean;
   isToday: boolean;
   isSelected: boolean;
   /** Outside `minDate` or turned away by `dateFilter`: drawn and announced, never picked. */
@@ -138,10 +154,48 @@ interface MonthGridPosition {
   translate: number;
 }
 
+/** How tall a month grid's viewport and the grid inside it lay out, in px. */
+interface MonthLayout {
+  /** Height of the viewport the grid scrolls within. */
+  viewportHeight: number;
+  /** Height of the grid inside it. */
+  gridHeight: number;
+}
+
+/** How tall a month grid's viewport and each of its week rows are, in px. */
+interface MonthFoldGeometry {
+  /** Height of the viewport holding the grid. */
+  viewportHeight: number;
+  /** Height of each week row. */
+  rowHeight: number;
+}
+
+/** The two ends a fold travels between. */
+interface MonthFoldEnds {
+  /** The whole month at rest. */
+  open: MonthFoldGeometry;
+  /** The one week row alone. */
+  collapsed: MonthFoldGeometry;
+}
+
+/** The month folding down to one week row, or unfolding back out of it. */
+interface MonthFold {
+  /** The month's whole window, rendered for as long as the fold plays. */
+  window: MonthWindow;
+  /** Index within `window` of the row folded to. */
+  row: number;
+  /** Whether the month is folding down to the row rather than unfolding from it. */
+  collapsing: boolean;
+  /** Measured once the fold's rows render; null until then. */
+  ends: MonthFoldEnds | null;
+  /** Whether the grid has left the end it started from. */
+  moving: boolean;
+}
+
 @Component({
   selector: 'tls-calendar-month-view',
   templateUrl: './calendar-month-view.html',
-  imports: [Grid, GridRow, GridCell, CalendarEventItem, NgTemplateOutlet, RippleDirective],
+  imports: [Grid, GridRow, GridCell, CalendarDayCell, CalendarEventItem, NgTemplateOutlet, RippleDirective],
   // Paging drags the grid month by month along the block axis; `paging` turns it on.
   hostDirectives: [{ directive: PanDirective, inputs: ['tlsPan: paging'] }],
   providers: [
@@ -163,10 +217,10 @@ interface MonthGridPosition {
     class: 'tls-calendar-month-view',
     '[class.tls-calendar-month-view--square]': 'squareCells()',
     '[class.tls-calendar-month-view--fit]': 'fitHeight()',
-    '[class.tls-calendar-month-view--peek]': 'peekWeeks().before + peekWeeks().after > 0',
+    '[class.tls-calendar-month-view--peek]': 'peeks()',
     '[style.--tls-calendar-peek-weeks-before]': 'peekWeeks().before',
     '[style.--tls-calendar-peek-weeks-after]': 'peekWeeks().after',
-    '[style.--tls-calendar-week-rows]': 'gridWindow().weekCount',
+    '[style.--tls-calendar-week-rows]': 'restingWindow().weekCount',
   },
 })
 export class CalendarMonthView {
@@ -178,6 +232,10 @@ export class CalendarMonthView {
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _renderer = inject(Renderer2);
   private readonly _pan = inject(PanDirective);
+  /** The host, which carries the modifiers a fold switches on and off within a single task. */
+  private readonly _elementRef: ElementRef<HTMLElement> = inject(ElementRef);
+  /** The motion level a fold plays at; absent, the fold plays in full. */
+  private readonly _motionService = inject(MotionService, { optional: true });
 
   // Inputs
   public readonly activeDate: InputSignal<Date> = input.required<Date>();
@@ -195,6 +253,19 @@ export class CalendarMonthView {
    */
   public readonly peekWeeks: InputSignal<CalendarPeekWeeks> =
     input<CalendarPeekWeeks>(NO_PEEK_WEEKS);
+  /**
+   * Whether the days of the neighbouring months are drawn. Hidden, their cells are blank and
+   * inert, and the grid spans only the weeks holding the month.
+   * A change of month swaps the grid in place instead of scrolling it.
+   */
+  public readonly outsideDays: InputSignal<calendarOutsideDays> =
+    input<calendarOutsideDays>('show');
+  /**
+   * The day whose week row the grid collapses to, drawing all seven of its days whatever
+   * `outsideDays` says; the whole month while null. The month folds down to the row, and back
+   * out of it, at the full motion level, and swaps at once below it.
+   */
+  public readonly collapsedTo: InputSignal<Date | null> = input<Date | null>(null);
   public readonly eventTemplate = input<TemplateRef<CalendarEventContext> | undefined>(undefined);
   /** Replaces what a day cell renders, leaving the cell's own semantics and chrome in place. */
   public readonly dayTemplate = input<TemplateRef<CalendarDayContext> | undefined>(undefined);
@@ -247,8 +318,17 @@ export class CalendarMonthView {
 
   private readonly _grid = viewChild.required<ElementRef<HTMLElement>>('grid');
 
+  /** The week rows currently rendered, in order. */
+  private readonly _weekRows = viewChildren<ElementRef<HTMLElement>>('week');
+
+  /** The fold in flight; null while the grid rests, whole or collapsed. */
+  private readonly _fold = signal<MonthFold | null>(null);
+
   /** Each week's lane overlay; its height is the room a week's rows leave for bars. */
   private readonly _bars = viewChildren<ElementRef<HTMLElement>>('bars');
+
+  /** The day cells currently rendered, each carrying the day it draws. */
+  private readonly _dayCells = viewChildren(CalendarDayCell);
 
   /**
    * The lanes a week row has room for, measured while the grid fits its height; null until
@@ -265,14 +345,51 @@ export class CalendarMonthView {
    */
   private _pageTarget: Date | null = null;
 
+  /**
+   * Frame a navigation scroll waits on before it settles, cancelled with the view: a settle
+   * that fires after the view is destroyed finds its injector gone.
+   */
+  private _settleFrame: number | null = null;
+
   /** Anchor the grid last rendered for, naming the window a navigation scrolls away from. */
   private _renderedDate: Date | null = null;
 
+  /** The day the grid was last rendered collapsed to, naming the row an unfold opens from. */
+  private _renderedCollapse: Date | null = null;
+
+  /** Frame a fold waits on before it leaves the end it starts from, cancelled with the view. */
+  private _foldFrame: number | null = null;
+
+  /**
+   * Heights of the viewport and the grid as last laid out, kept by a resize observer so a fold
+   * starts from what is on screen even when the inputs that start it have already changed the
+   * grid's styles (a fitted grid let go of its height in the same change). Null where no
+   * observer runs.
+   */
+  private _laidOut: MonthLayout | null = null;
+
   // Computed
-  /** The week rows the grid holds at rest: the month's window plus its peek weeks. */
+  /** The month's whole window: its weeks plus its peek weeks. */
   protected readonly gridWindow: Signal<MonthWindow> = computed(() =>
-    buildMonthWindow(this.activeDate(), this.weekStartsOn(), this.peekWeeks()),
+    buildMonthWindow(this.activeDate(), this.weekStartsOn(), this.peekWeeks(), this.outsideDays()),
   );
+
+  /** The week rows the grid holds at rest: the month's window, or the one week it collapses to. */
+  protected readonly restingWindow: Signal<MonthWindow> = computed(() => {
+    const collapsedWeek = this._collapsedWeek();
+    if (collapsedWeek === null) return this.gridWindow();
+
+    return { start: collapsedWeek, weekCount: 1 };
+  });
+
+  /**
+   * Whether the peek weeks fade. Only the whole month at rest has them at its edges; the fade is
+   * laid over the viewport, which a fold resizes, so it would cut into the rows mid-fold.
+   */
+  protected readonly peeks: Signal<boolean> = computed(() => {
+    const { before, after } = this.peekWeeks();
+    return before + after > 0 && this.collapsedTo() === null && this._fold() === null;
+  });
 
   /** Bars a day shows before counting the rest as "+N more". */
   protected readonly lanes: Signal<number> = computed(() => {
@@ -296,12 +413,17 @@ export class CalendarMonthView {
     const markersLabel = this.markersLabel();
     const minDate = this.minDate();
     const dateFilter = this.dateFilter();
+    const hideOutsideDays = this.outsideDays() === 'hide';
+    const collapsedWeek = this._collapsedWeek();
 
     // A window of fixed length keeps the grid height from reflowing between months. While a
     // navigation scroll plays, the window widens to the union of the outgoing and incoming
     // grids — and under a paging drag to the neighbouring months either side — so the rows
-    // they share stay one element travelling between them.
-    const { start, weekCount } = this._widenedWindow() ?? this.gridWindow();
+    // they share stay one element travelling between them. A fold renders the whole month
+    // around the row it folds to, which keeps its element at either end.
+    const fold = this._fold();
+    const { start, weekCount } =
+      this._widenedWindow() ?? (fold ? fold.window : this.restingWindow());
     const days = eachDayOfInterval({
       start,
       end: addDays(start, weekCount * DAYS_PER_WEEK - 1),
@@ -310,7 +432,15 @@ export class CalendarMonthView {
     const weeks: MonthWeek[] = [];
     for (let index = 0; index < days.length; index += DAYS_PER_WEEK) {
       const weekDays = days.slice(index, index + DAYS_PER_WEEK);
-      const segments = assignWeekLanes(weekDays, events);
+      // The week the grid collapses to stands for itself: all seven days, drawn alike.
+      const isCollapsedWeek = collapsedWeek !== null && isSameDay(weekDays[0], collapsedWeek);
+      const blankColumns = weekDays.map(
+        date => hideOutsideDays && !isCollapsedWeek && !isSameMonth(date, activeDate),
+      );
+      const segments = this._clipToDrawnColumns(
+        assignWeekLanes(weekDays, events),
+        blankColumns,
+      );
 
       const hiddenPerColumn = new Array<number>(weekDays.length).fill(0);
       // Segments already carry each event clipped to the columns it covers, so bucketing them
@@ -342,13 +472,18 @@ export class CalendarMonthView {
         );
         const dayNumber = format(date, DAY_NUMBER_FORMAT, this._dateOptions);
         const inCurrentMonth = isSameMonth(date, activeDate);
-        const isToday = isSameDay(date, today);
-        const isSelected = selectedDate !== null && isSameDay(date, selectedDate);
-        const isDisabled = !isDayAvailable(date, minDate, dateFilter);
+        // A blank cell is disabled and marked neither today nor selected, so it can neither be
+        // picked nor selected whatever dates the calendar holds.
+        const isBlank = blankColumns[column];
+        const isToday = !isBlank && isSameDay(date, today);
+        const isSelected = !isBlank && selectedDate !== null && isSameDay(date, selectedDate);
+        const isDisabled = isBlank || !isDayAvailable(date, minDate, dateFilter);
         return {
           date,
           dayNumber,
           inCurrentMonth,
+          isOutside: !inCurrentMonth && !isBlank && !isCollapsedWeek,
+          isBlank,
           isToday,
           isSelected,
           isDisabled,
@@ -378,16 +513,49 @@ export class CalendarMonthView {
     return weeks;
   });
 
+  /** First day of the week the grid collapses to; null while it shows the whole month. */
+  private readonly _collapsedWeek: Signal<Date | null> = computed(() => {
+    const collapsedTo = this.collapsedTo();
+    if (collapsedTo === null) return null;
+
+    return startOfWeek(collapsedTo, { weekStartsOn: this.weekStartsOn() });
+  });
+
   constructor() {
-    // A month change scrolls the grid between the two windows; the first render
-    // has no outgoing window to scroll away from.
+    // A month change scrolls the grid between the two windows, and a collapse folds the month
+    // down to the week or back out of it; the first render has nothing to move away from.
     effect(() => {
       const activeDate = this.activeDate();
-      const previous = this._renderedDate;
+      const collapsedTo = this.collapsedTo();
+      const previousDate = this._renderedDate;
+      const previousCollapse = this._renderedCollapse;
       this._renderedDate = activeDate;
-      if (!previous) return;
+      this._renderedCollapse = collapsedTo;
+      if (!previousDate) return;
 
-      untracked(() => this._scrollBetween(previous, activeDate));
+      untracked(() => {
+        if ((previousCollapse === null) !== (collapsedTo === null)) {
+          this._foldBetween(previousCollapse, collapsedTo);
+          return;
+        }
+        if (activeDate !== previousDate) {
+          this._scrollBetween(previousDate, activeDate);
+          return;
+        }
+        // Collapsed to another week mid-fold, the row the fold was heading for is gone.
+        if (
+          collapsedTo !== null &&
+          previousCollapse !== null &&
+          !isSameWeek(collapsedTo, previousCollapse, { weekStartsOn: this.weekStartsOn() })
+        ) {
+          this._endFold();
+        }
+      });
+    });
+
+    this._destroyRef.onDestroy(() => {
+      if (this._settleFrame !== null) cancelAnimationFrame(this._settleFrame);
+      this._endFold();
     });
 
     this._pan.panStart.subscribe(event => this._onDragStart(event));
@@ -396,18 +564,38 @@ export class CalendarMonthView {
     this._pan.panCancel.subscribe(() => this._onDragCancel());
 
     // A fitted grid's rows change height with the space it is given, and so does the number
-    // of bars each can hold; the grid's own size is what tracks that space.
+    // of bars each can hold; the grid's own size is what tracks that space. The sizes it reports
+    // are also what is on screen, which a fold starts from.
     afterNextRender(
       () => {
         // An environment without layout (a test DOM) has nothing to measure.
         if (typeof ResizeObserver === 'undefined') return;
 
-        const observer = new ResizeObserver(() => this._measureLanes());
-        observer.observe(this._grid().nativeElement);
+        const grid = this._grid().nativeElement;
+        const observer = new ResizeObserver(() => {
+          this._laidOut = this._readLayout();
+          this._measureLanes();
+        });
+        observer.observe(grid);
+        if (grid.parentElement) observer.observe(grid.parentElement);
         this._destroyRef.onDestroy(() => observer.disconnect());
       },
       { injector: this._injector },
     );
+  }
+
+  // Public methods
+  /**
+   * Moves focus to the cell of `date` through the grid's roving focus, so the grid's single tab
+   * stop follows it. A day the grid does not draw, or one drawn as a blank cell, is left alone.
+   */
+  public focusDate(date: Date): void {
+    const dayCell = this._dayCells().find(
+      candidate => !candidate.cellBlank() && isSameDay(candidate.cellDate(), date),
+    );
+    if (!dayCell) return;
+
+    dayCell.gridCell.element.focus();
   }
 
   // Protected methods
@@ -429,6 +617,30 @@ export class CalendarMonthView {
 
   // Private methods
   /**
+   * Trims each bar to the columns that are drawn, so none runs into a blank cell, and drops the
+   * bars that fall wholly on blank ones. A bar cut short continues past the edge it was cut at.
+   * Lanes are kept as packed: narrowing a bar never makes it collide with another.
+   */
+  private _clipToDrawnColumns(
+    segments: WeekEventSegment[],
+    blankColumns: boolean[],
+  ): WeekEventSegment[] {
+    const firstDrawn = blankColumns.indexOf(false);
+    const lastDrawn = blankColumns.lastIndexOf(false);
+    if (firstDrawn === 0 && lastDrawn === blankColumns.length - 1) return segments;
+
+    return segments
+      .filter(segment => segment.endColumn >= firstDrawn && segment.startColumn <= lastDrawn)
+      .map(segment => ({
+        ...segment,
+        startColumn: Math.max(segment.startColumn, firstDrawn),
+        endColumn: Math.min(segment.endColumn, lastDrawn),
+        continuesBefore: segment.continuesBefore || segment.startColumn < firstDrawn,
+        continuesAfter: segment.continuesAfter || segment.endColumn > lastDrawn,
+      }));
+  }
+
+  /**
    * Slides the grid from `from`'s window to `to`'s: the union of both windows renders at once,
    * pinned to the resting row height, and the grid settles from the outgoing offset to the
    * incoming one. Rows the windows share keep their DOM identity, so their cells cross-fade
@@ -441,10 +653,19 @@ export class CalendarMonthView {
     if (pageTarget && isSameMonth(pageTarget, to)) return;
 
     // A navigation while a finger holds the grid (a second pointer on a header control) lets
-    // go of the drag; the pan's remaining moves then find no drag to steer.
+    // go of the drag; the pan's remaining moves then find no drag to steer. A fold under way
+    // lands at once: the month it was folding is no longer the one on screen.
     this._drag = null;
+    this._endFold();
 
-    const plan = buildMonthScrollPlan(from, to, this.weekStartsOn(), this.peekWeeks());
+    // Months that hide their outside days differ in row count and draw the neighbouring
+    // months' days in the edge weeks blank, so there is no continuous run of rows to travel
+    // through, and a grid collapsed to one week shows no month to travel between: either way
+    // the grid swaps in place.
+    const plan =
+      this.outsideDays() === 'hide' || this.collapsedTo() !== null
+        ? null
+        : buildMonthScrollPlan(from, to, this.weekStartsOn(), this.peekWeeks());
     // Settled at once whether or not this navigation scrolls, so the grid is measured at rest
     // and a far jump is never left showing the window of the scroll before it.
     if (this._widenedWindow()) this._collapse();
@@ -462,7 +683,7 @@ export class CalendarMonthView {
       () => {
         // The union rows are in the DOM at the outgoing offset; give them a painted frame, or
         // the settle would start from the resting grid rather than from that offset.
-        requestAnimationFrame(() => {
+        this._settleFrame = requestAnimationFrame(() => {
           // A later navigation or drag has taken the grid since.
           if (this._widenedWindow() !== window) return;
           this.motion.settle(-plan.toRow * rowHeight, () => this._collapse());
@@ -478,6 +699,8 @@ export class CalendarMonthView {
    * caught where it is drawn rather than snapped to its destination first.
    */
   private _onDragStart(event: PanEvent): void {
+    // An unfold still playing lands at once; the drag takes the whole month from there.
+    this._endFold();
     const caught = this._catchMotion();
     const rowHeight = this._measureRowHeight();
     if (rowHeight === null) return;
@@ -614,7 +837,7 @@ export class CalendarMonthView {
     // Nothing visible to move (display: none, detached test DOM).
     if (restingHeight === 0) return null;
 
-    return restingHeight / this.gridWindow().weekCount;
+    return restingHeight / this.restingWindow().weekCount;
   }
 
   /**
@@ -668,6 +891,248 @@ export class CalendarMonthView {
     this._changeDetectorRef.detectChanges();
     grid.style.removeProperty(MONTH_GRID_ROW_HEIGHT_PROPERTY);
     if (viewport) viewport.style.height = '';
+  }
+
+  /**
+   * Folds the whole month down to the row of the week `collapsedTo` holds, or unfolds it back
+   * out of the row of the week `previous` holds. The month renders whole for as long as the fold
+   * plays, so the row keeps its element at either end; the rows above it slide up under the
+   * weekday headings while the viewport's lower edge closes over the rows below, or the
+   * reverse. A fold undone while it plays turns back from where it is drawn, as long as it is
+   * undone toward the row it is playing around; toward another week's row, or before it has
+   * left its start, it lands at once instead. The grid swaps at once below the full motion
+   * level, and wherever the row lies outside the month's window.
+   */
+  private _foldBetween(previous: Date | null, collapsedTo: Date | null): void {
+    const running = this._fold();
+    if (running) {
+      // An unfold re-collapsed to another week would fold back to the row it left and only
+      // then swap to the new one; landing at once draws the new row straight away.
+      const foldRow = addDays(running.window.start, running.row * DAYS_PER_WEEK);
+      const towardFoldRow =
+        collapsedTo === null ||
+        isSameWeek(collapsedTo, foldRow, { weekStartsOn: this.weekStartsOn() });
+      if (running.moving && towardFoldRow) {
+        this._reverseFold(running);
+        return;
+      }
+
+      this._endFold();
+      return;
+    }
+
+    this._drag = null;
+    // A navigation scroll in flight settles at once and renders the grid as it now rests.
+    if (this._widenedWindow()) {
+      this._collapse();
+      return;
+    }
+    if (!this._foldPlays()) return;
+
+    const date = collapsedTo ?? previous;
+    if (date === null) return;
+
+    const window = this.gridWindow();
+    const week = startOfWeek(date, { weekStartsOn: this.weekStartsOn() });
+    const row = differenceInCalendarDays(week, window.start) / DAYS_PER_WEEK;
+    if (row < 0 || row >= window.weekCount) return;
+
+    const start = this._laidOutGeometry();
+    if (start === null) return;
+
+    const fold: MonthFold = {
+      window,
+      row,
+      collapsing: collapsedTo !== null,
+      ends: null,
+      moving: false,
+    };
+    this._fold.set(fold);
+    afterNextRender(() => this._pinFold(fold, start), { injector: this._injector });
+  }
+
+  /**
+   * Holds the fold's rows, now rendered, at the end it starts from, `start`, and sends them
+   * toward the other end once that has been on screen for a frame. The other end is measured
+   * here first, while nothing is held yet: the whole month as it now lays out, or the row alone
+   * with the other rows taken out of the layout for the length of the reading.
+   */
+  private _pinFold(fold: MonthFold, start: MonthFoldGeometry): void {
+    if (this._fold() !== fold) return;
+
+    const end = this._measureFoldEnd(fold);
+    if (end === null) {
+      this._endFold();
+      return;
+    }
+
+    fold.ends = fold.collapsing ? { open: start, collapsed: end } : { open: end, collapsed: start };
+    this._renderer.addClass(this._elementRef.nativeElement, MONTH_FOLDING_CLASS);
+    this._writeFold(fold, !fold.collapsing);
+
+    // Written in the same frame as the start, the end would land at once instead of animating.
+    this._foldFrame = requestAnimationFrame(() => {
+      this._foldFrame = null;
+      if (this._fold() !== fold) return;
+
+      fold.moving = true;
+      this._renderer.addClass(this._elementRef.nativeElement, MONTH_FOLD_MOVING_CLASS);
+      this._writeFold(fold, fold.collapsing);
+      this._settleFold(fold);
+    });
+  }
+
+  /**
+   * Turns a fold that is playing back toward the end it left. The transitions take the new
+   * targets from wherever they have got to, so the grid reverses without a jump.
+   */
+  private _reverseFold(running: MonthFold): void {
+    const fold: MonthFold = { ...running, collapsing: !running.collapsing };
+    this._fold.set(fold);
+    this._writeFold(fold, fold.collapsing);
+    this._settleFold(fold);
+  }
+
+  /**
+   * Lands the fold once its transitions have run: the grid renders its resting rows and lets
+   * go of the geometry it was held to within one task, so they paint exactly where the fold's
+   * last frame left them. A fold superseded in the meantime lands nothing.
+   */
+  private _settleFold(fold: MonthFold): void {
+    const grid = this._grid().nativeElement;
+    const viewport = grid.parentElement;
+    const settled = [whenAnimationsFinish(grid)];
+    if (viewport) settled.push(whenAnimationsFinish(viewport));
+
+    void Promise.all(settled).then(() => {
+      if (this._fold() !== fold) return;
+
+      this._endFold();
+      this._changeDetectorRef.detectChanges();
+    });
+  }
+
+  /**
+   * Holds the fold's rows at one of its ends: the viewport at that end's height, every row at
+   * its row height, and the grid carried up by the rows above the fold's row where the end is
+   * the row alone. That row then stands as the grid's last, its lower line giving way to the
+   * viewport's edge.
+   */
+  private _writeFold(fold: MonthFold, collapsed: boolean): void {
+    const { ends } = fold;
+    if (ends === null) return;
+
+    const { viewportHeight, rowHeight } = collapsed ? ends.collapsed : ends.open;
+    const grid = this._grid().nativeElement;
+    const viewport = grid.parentElement;
+    if (viewport) this._renderer.setStyle(viewport, 'height', `${viewportHeight}px`);
+    this._renderer.setStyle(
+      grid,
+      MONTH_FOLD_ROW_HEIGHT_PROPERTY,
+      `${rowHeight}px`,
+      RendererStyleFlags2.DashCase,
+    );
+    this._renderer.setStyle(
+      grid,
+      MONTH_FOLD_OFFSET_PROPERTY,
+      `${collapsed ? -fold.row * rowHeight : 0}px`,
+      RendererStyleFlags2.DashCase,
+    );
+
+    const row = this._weekRows()[fold.row];
+    if (!row) return;
+    if (collapsed) {
+      this._renderer.addClass(row.nativeElement, MONTH_FOLDED_ROW_CLASS);
+    } else {
+      this._renderer.removeClass(row.nativeElement, MONTH_FOLDED_ROW_CLASS);
+    }
+  }
+
+  /**
+   * Lets go of a fold at once, wherever it has got to: the grid's resting rows take over at
+   * the next render, with nothing held. Does nothing while no fold plays.
+   */
+  private _endFold(): void {
+    if (this._foldFrame !== null) {
+      cancelAnimationFrame(this._foldFrame);
+      this._foldFrame = null;
+    }
+    if (this._fold() === null) return;
+
+    this._fold.set(null);
+    const host = this._elementRef.nativeElement;
+    this._renderer.removeClass(host, MONTH_FOLDING_CLASS);
+    this._renderer.removeClass(host, MONTH_FOLD_MOVING_CLASS);
+
+    const grid = this._grid().nativeElement;
+    const viewport = grid.parentElement;
+    if (viewport) this._renderer.removeStyle(viewport, 'height');
+    for (const property of [MONTH_FOLD_ROW_HEIGHT_PROPERTY, MONTH_FOLD_OFFSET_PROPERTY]) {
+      this._renderer.removeStyle(grid, property, RendererStyleFlags2.DashCase);
+    }
+    for (const row of this._weekRows()) {
+      this._renderer.removeClass(row.nativeElement, MONTH_FOLDED_ROW_CLASS);
+    }
+  }
+
+  /**
+   * Measures the end a fold lands on from the rows it renders, none of them held yet: the whole
+   * month as laid out, or the fold's row alone. Null where nothing is laid out to measure.
+   */
+  private _measureFoldEnd(fold: MonthFold): MonthFoldGeometry | null {
+    const rows = this._weekRows().map(row => row.nativeElement);
+    const foldRow = rows.at(fold.row);
+    const viewport = this._grid().nativeElement.parentElement;
+    if (!foldRow || !viewport) return null;
+
+    if (!fold.collapsing) {
+      const { viewportHeight, gridHeight } = this._readLayout();
+      if (viewportHeight === 0) return null;
+
+      return { viewportHeight, rowHeight: gridHeight / rows.length };
+    }
+
+    const others = rows.filter(row => row !== foldRow);
+    for (const row of others) this._renderer.setStyle(row, 'display', 'none');
+    const geometry: MonthFoldGeometry = {
+      viewportHeight: viewport.getBoundingClientRect().height,
+      rowHeight: foldRow.getBoundingClientRect().height,
+    };
+    for (const row of others) this._renderer.removeStyle(row, 'display');
+
+    return geometry.viewportHeight === 0 ? null : geometry;
+  }
+
+  /**
+   * The geometry on screen: as the resize observer last saw it laid out, or as it lays out now
+   * where no observer runs. Null where nothing is laid out (display: none, a test DOM).
+   */
+  private _laidOutGeometry(): MonthFoldGeometry | null {
+    const { viewportHeight, gridHeight } = this._laidOut ?? this._readLayout();
+    const rows = this._weekRows().length;
+    if (viewportHeight === 0 || rows === 0) return null;
+
+    return { viewportHeight, rowHeight: gridHeight / rows };
+  }
+
+  /** The heights the viewport and the grid lay out at now, in px. */
+  private _readLayout(): MonthLayout {
+    const grid = this._grid().nativeElement;
+    const viewport = grid.parentElement;
+
+    return {
+      viewportHeight: viewport ? viewport.getBoundingClientRect().height : 0,
+      gridHeight: grid.getBoundingClientRect().height,
+    };
+  }
+
+  /**
+   * Whether a fold plays: at the full motion level alone, since it shows nothing the week
+   * itself does not. Without the motion service, motion is not being limited.
+   */
+  private _foldPlays(): boolean {
+    if (!this._motionService) return true;
+    return this._motionService.currentMotionLevel() === 'full';
   }
 
   /**

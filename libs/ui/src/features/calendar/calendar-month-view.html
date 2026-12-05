@@ -22,16 +22,21 @@
     [style.--tls-calendar-max-lanes]="lanes()"
   >
     <!-- Keyed by date so the rows two month windows share keep their DOM identity across a
-         navigation scroll, travelling instead of being rebuilt. -->
+         navigation scroll, travelling instead of being rebuilt, and the row a fold lands on
+         stays the one it started from. -->
     @for (week of weeks(); track week.days[0].date.getTime()) {
-      <div ngGridRow class="tls-calendar-month-view__week">
+      <div ngGridRow #week class="tls-calendar-month-view__week">
         @for (cell of week.days; track cell.date.getTime()) {
           <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- ngGridCell manages role and roving tabindex -->
           <div
             ngGridCell
+            tlsCalendarDayCell
+            [cellDate]="cell.date"
+            [cellBlank]="cell.isBlank"
             class="tls-calendar-month-view__day"
             tlsRipple
-            [class.tls-calendar-month-view__day--outside]="!cell.inCurrentMonth"
+            [class.tls-calendar-month-view__day--outside]="cell.isOutside"
+            [class.tls-calendar-month-view__day--blank]="cell.isBlank"
             [class.tls-calendar-month-view__day--today]="cell.isToday"
             [class.tls-calendar-month-view__day--selected]="cell.isSelected"
             [class.tls-calendar-month-view__day--disabled]="cell.isDisabled"
@@ -42,7 +47,9 @@
             (keydown.enter)="onDayPick(cell)"
             (keydown.space)="onDaySpace($event, cell)"
           >
-            @if (dayTemplate(); as template) {
+            @if (cell.isBlank) {
+              <!-- A hidden outside day keeps its place in the week and draws nothing. -->
+            } @else if (dayTemplate(); as template) {
               <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="cell.context" />
             } @else {
               <span class="tls-calendar-month-view__day-number">{{ cell.dayNumber }}</span>

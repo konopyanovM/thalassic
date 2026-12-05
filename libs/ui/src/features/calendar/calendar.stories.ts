@@ -49,6 +49,7 @@ const meta: Meta<Calendar> = {
     fitHeight: false,
     swipeNavigation: false,
     peekWeeks: 0,
+    outsideDays: 'show',
     ariaLabel: 'Calendar',
     events: SAMPLE_EVENTS,
   },
@@ -66,6 +67,7 @@ const meta: Meta<Calendar> = {
     squareCells: { control: { type: 'boolean' } },
     swipeNavigation: { control: { type: 'boolean' } },
     peekWeeks: { control: { type: 'number', min: 0 } },
+    outsideDays: { control: { type: 'select' }, options: ['show', 'hide'] },
     weekStartsOn: { control: { type: 'select' }, options: [0, 1, 2, 3, 4, 5, 6] },
     hourStart: { control: { type: 'number', min: 0, max: 24 } },
     hourEnd: { control: { type: 'number', min: 0, max: 24 } },
@@ -75,6 +77,7 @@ const meta: Meta<Calendar> = {
     // Fixtures and derived state — driven by the stories, not the controls panel.
     events: { control: false },
     activeDate: { control: false },
+    collapsedTo: { control: false },
   },
   render: args => ({
     props: args,
@@ -109,6 +112,44 @@ export const PeekWeeks: Story = {
  */
 export const PeekWeeksBefore: Story = {
   args: { peekWeeks: { before: 1, after: 0 } },
+};
+
+/**
+ * Own days only: the days of the neighbouring months are left blank and the grid spans only the
+ * weeks holding the month, so months stacked on a page never draw a day twice.
+ */
+export const OwnDays: Story = {
+  args: { outsideDays: 'hide' },
+};
+
+/**
+ * Collapsed to one week: the month folds down to the row of the week holding `collapsedTo`, below
+ * the weekday headings, and unfolds back to the whole month once it returns to null. The row
+ * draws all seven of its days, even with outside days hidden. Here the month fills a host of
+ * fixed height and the week takes only the height it needs, leaving the room below for the
+ * day's content. Pick a day to fold the month down to its week; the button folds and unfolds it.
+ * The header's paging buttons are hidden while collapsed, as the strip would stay on its week.
+ */
+export const CollapsedToWeek: Story = {
+  args: { compact: true, outsideDays: 'hide' },
+  render: args => ({
+    props: { ...args, selected: addDays(monthStart, 14), collapsed: false },
+    template: `
+      <div style="display: flex; flex-direction: column; gap: 12px; max-width: 420px">
+        <button type="button" style="align-self: start" (click)="collapsed = !collapsed">
+          {{ collapsed ? 'Show the month' : 'Collapse to the week' }}
+        </button>
+        <tls-calendar
+          ${argsToTemplate(args, { exclude: ['fitHeight'] })}
+          style="height: 480px"
+          [fitHeight]="!collapsed"
+          [selectedDate]="selected"
+          [collapsedTo]="collapsed ? selected : null"
+          (dateSelect)="selected = $event; collapsed = true"
+        />
+      </div>
+    `,
+  }),
 };
 
 /** Week view: a time-grid with overlapping events laid into side-by-side lanes. */

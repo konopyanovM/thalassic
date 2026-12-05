@@ -1,3 +1,4 @@
+import { Day } from 'date-fns';
 import { color } from '../../types';
 
 export type calendarView = 'month' | 'week' | 'day' | 'agenda';
@@ -28,6 +29,13 @@ export interface CalendarPeekWeeks {
   after: number;
 }
 
+/**
+ * Whether a month grid draws the days of the neighbouring months that fill out its first and
+ * last weeks. `'hide'` leaves those cells blank and trims the grid to the weeks holding the
+ * month, so stacked months each draw only their own days.
+ */
+export type calendarOutsideDays = 'show' | 'hide';
+
 /** A single entry rendered on the calendar. `end` defaults to `start` when omitted. */
 export interface CalendarEvent {
   id: string;
@@ -47,6 +55,22 @@ export interface CalendarEvent {
 export interface CalendarRange {
   start: Date;
   end: Date;
+}
+
+/** Everything that decides which span of days a calendar covers. */
+export interface CalendarRangeOptions {
+  /** The view whose span is computed. */
+  view: calendarView;
+  /** Any day inside the period on screen. */
+  activeDate: Date;
+  /** The first day of the week, 0 for Sunday through 6 for Saturday. */
+  weekStartsOn: Day;
+  /** Week rows a month grid shows beyond the month's own; none when omitted. */
+  peekWeeks?: CalendarPeekWeeks;
+  /** Whether a month grid draws the neighbouring months' days; `'show'` when omitted. */
+  outsideDays?: calendarOutsideDays;
+  /** The day a collapsed month grid is folded down to, or `null` while it is fully open. */
+  collapsedTo?: Date | null;
 }
 
 /** Context object exposed to a consumer-provided event template slot. */
