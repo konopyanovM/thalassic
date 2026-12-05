@@ -1,3 +1,28 @@
+## 22.28.2 (2026-12-05)
+
+### 🚀 Features
+
+- **media-player:** glide the playhead frame by frame during playback ([f6b314d](https://github.com/konopyanovM/thalassic/commit/f6b314d))
+- **media-player:** show the mute button alone on touch devices ([268dda5](https://github.com/konopyanovM/thalassic/commit/268dda5))
+- **media-player:** thicken the seek track when reached for and give it a full touch target ([7d00e54](https://github.com/konopyanovM/thalassic/commit/7d00e54))
+- **themes/media-player:** wash the whole volume control on hover ([bf9f9c0](https://github.com/konopyanovM/thalassic/commit/bf9f9c0))
+- **video-player:** take a second layout at or below a compact breakpoint ([7c63ae7](https://github.com/konopyanovM/thalassic/commit/7c63ae7))
+- **video-player:** arrange the compact layout as phone players do, with play in the centre and a thumb on the edge track ([b357032](https://github.com/konopyanovM/thalassic/commit/b357032))
+- **video-player:** let footage of nearly the frame's shape fill it instead of leaving hairline bars ([ccd86ca](https://github.com/konopyanovM/thalassic/commit/ccd86ca))
+
+### 🩹 Fixes
+
+- **overlay:** close an anchored panel when its trigger scrolls out of view and keep list scrolling off the page ([f76f07d](https://github.com/konopyanovM/thalassic/commit/f76f07d))
+- **themes/media-player:** draw the play glyph at the size of the other controls ([73eb8b0](https://github.com/konopyanovM/thalassic/commit/73eb8b0))
+- **ui/button:** keep a link button's href in step with its router link ([48e72c5](https://github.com/konopyanovM/thalassic/commit/48e72c5))
+- **video-player:** draw the poster once, leaving the media element without one of its own ([2ddccc7](https://github.com/konopyanovM/thalassic/commit/2ddccc7))
+- **video-player:** hide the controls during playback whatever started it, as players do ([e7e775f](https://github.com/konopyanovM/thalassic/commit/e7e775f))
+- **video-player:** keep the retry button, the shortcuts and the poster's framing right in the compact layout ([2533206](https://github.com/konopyanovM/thalassic/commit/2533206))
+
+### ❤️ Thank You
+
+- konopyanov
+
 ## 22.28.1 (2026-11-30)
 
 ### 🚀 Features
