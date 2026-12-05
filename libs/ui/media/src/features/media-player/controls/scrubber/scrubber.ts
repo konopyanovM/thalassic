@@ -14,6 +14,7 @@ import {
   Signal,
 } from '@angular/core';
 import { MotionService } from '@thalassic/core';
+import { holdMediaChromeWhile } from '../../hold-media-chrome-while';
 import { MediaController } from '../../media-controller';
 import { MEDIA_PLAYER_CONFIG } from '../../media-player.token';
 
@@ -130,6 +131,9 @@ export class MediaScrubber {
    * while it steps, the animation frames while it glides.
    */
   constructor() {
+    // A drag keeps the chrome it happens in: a pointer held still mid-scrub is
+    // still scrubbing.
+    holdMediaChromeWhile(this.dragging);
     effect(() => {
       const fraction = this.playedFraction();
       // The frames draw a later position than the signal holds; painting the

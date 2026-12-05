@@ -56,7 +56,13 @@
   }
 </ng-template>
 
-<div class="chrome" [class.chrome--own]="chrome() !== null" [class.chrome--hidden]="controlsHidden()">
+<div
+  class="chrome"
+  [class.chrome--own]="chrome() !== null"
+  [class.chrome--hidden]="controlsHidden()"
+  (pointerenter)="onControlsPointer(true)"
+  (pointerleave)="onControlsPointer(false)"
+>
   @if (chrome(); as ownChrome) {
     <ng-container *ngComponentOutlet="ownChrome" />
   } @else {

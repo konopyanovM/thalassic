@@ -3,6 +3,7 @@ export * from './media-player.config';
 export * from './media-player.token';
 export * from './resolve-video-player-layout';
 export * from './select-video-player-layout';
+export * from './hold-media-chrome-while';
 export * from './media-chrome-controller';
 export * from './media-controller';
 export * from './media-source-engine';

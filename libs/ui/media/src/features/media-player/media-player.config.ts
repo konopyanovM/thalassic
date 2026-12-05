@@ -32,7 +32,11 @@ export interface MediaPlayerLabels {
 export interface MediaPlayerConfig {
   seekStep: number;
   rateOptions: number[];
-  controlsHideDelay: number;
+  /**
+   * Milliseconds without input after which the video player's controls fade
+   * out during playback. `null` keeps them shown throughout.
+   */
+  controlsHideDelay: number | null;
   preload: 'none' | 'metadata' | 'auto';
   labels: MediaPlayerLabels;
   /** Arrangement of the video player's controls, overridable for one player through its `layout` input. */

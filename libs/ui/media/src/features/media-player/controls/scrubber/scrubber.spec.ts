@@ -3,6 +3,7 @@ import { Component, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MotionService, motionLevel } from '@thalassic/core';
 import { FakeMediaElement } from '../../fake-media-element';
+import { MediaChromeController } from '../../media-chrome-controller';
 import { MediaController } from '../../media-controller';
 import { formatMediaTime, MediaScrubber } from './scrubber';
 
@@ -169,6 +170,35 @@ describe('MediaScrubber along an edge', () => {
     slider.dispatchEvent(new PointerEvent('pointerup', { clientX: 75, pointerId: 1 }));
 
     expect(media.currentTime).toBeCloseTo(245 * 0.25, 0);
+  });
+});
+
+describe('MediaScrubber in a chrome that hides', () => {
+  @Component({
+    imports: [MediaScrubber],
+    providers: [MediaController, MediaChromeController],
+    template: '<tls-media-scrubber />',
+  })
+  class HeldChromeScrubberHost {}
+
+  it('holds the chrome for as long as it is dragged', () => {
+    const { fixture } = setup(HeldChromeScrubberHost);
+    const chrome = fixture.debugElement.injector.get(MediaChromeController);
+    const slider = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="slider"]',
+    ) as HTMLElement;
+    slider.getBoundingClientRect = () => ({ left: 0, width: 100, right: 100 }) as DOMRect;
+    slider.setPointerCapture = () => undefined;
+    slider.releasePointerCapture = () => undefined;
+    expect(chrome.held()).toBe(false);
+
+    slider.dispatchEvent(new PointerEvent('pointerdown', { clientX: 50, pointerId: 1 }));
+    fixture.detectChanges();
+    expect(chrome.held()).toBe(true);
+
+    slider.dispatchEvent(new PointerEvent('pointerup', { clientX: 50, pointerId: 1 }));
+    fixture.detectChanges();
+    expect(chrome.held()).toBe(false);
   });
 });
 

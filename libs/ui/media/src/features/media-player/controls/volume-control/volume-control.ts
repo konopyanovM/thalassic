@@ -1,6 +1,7 @@
 import { Directionality } from '@angular/cdk/bidi';
 import { computed, Component, inject, signal, Signal } from '@angular/core';
 import { Icon, systemIcon } from '@thalassic/ui';
+import { holdMediaChromeWhile } from '../../hold-media-chrome-while';
 import { MediaController } from '../../media-controller';
 import { VOLUME_STEP } from '../../media-player.constants';
 import { MEDIA_PLAYER_CONFIG } from '../../media-player.token';
@@ -53,6 +54,12 @@ export class MediaVolumeControl {
   );
   /** ARIA value always reports the retained volume, unaffected by mute, so a muted slider still announces its true level. */
   protected readonly valueNow: Signal<number> = computed(() => Math.round(this.volume() * 100));
+
+  // constructor
+  /** Holds the player's chrome while the slider is dragged: a pointer held still mid-drag is still dragging. */
+  constructor() {
+    holdMediaChromeWhile(this.dragging);
+  }
 
   // Protected methods
   protected toggleMute(): void {

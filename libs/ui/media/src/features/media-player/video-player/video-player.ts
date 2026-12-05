@@ -1,3 +1,4 @@
+import { InputModalityDetector } from '@angular/cdk/a11y';
 import { Directionality } from '@angular/cdk/bidi';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
@@ -46,10 +47,15 @@ import { VideoZoneControl } from './video-player.types';
  * `role="group"` host. The single place in the feature that owns a `<video>`
  * element, attaches both controllers to it, and maps player-level keyboard
  * shortcuts (space/k play, arrow seek/volume, m mute, f fullscreen, c
- * captions, Home/End) to controller calls. Controls fade out during playback
- * once the pointer has been idle for the configured delay, and reappear on
- * pointer activity, keyboard focus, or while a control holds the chrome
- * through the player's {@link MediaChromeController}.
+ * captions, Home/End) to controller calls.
+ *
+ * Controls fade out during playback once there has been no input for the
+ * configured delay, and at once when a mouse leaves the player. They stay
+ * while the pointer rests over them, while the keyboard has focus inside the
+ * player, and while a control holds the chrome through the player's
+ * {@link MediaChromeController}; a pause brings them back for as long as it
+ * lasts. A touch on the picture while they are hidden brings them back
+ * without pausing, since a touch has no way of hovering to reveal them first.
  */
 @Component({
   selector: 'tls-video-player',
@@ -66,6 +72,8 @@ import { VideoZoneControl } from './video-player.types';
     '[class.tls-video-player--controls-hidden]': 'controlsHidden()',
     '(keydown)': 'onKeydown($event)',
     '(pointermove)': 'onPointerActivity()',
+    '(pointerdown)': 'onPointerDown($event)',
+    '(pointerleave)': 'onPointerLeave($event)',
     '(focusin)': 'onFocusIn()',
     '(focusout)': 'onFocusOut($event)',
   },
@@ -78,6 +86,8 @@ export class VideoPlayer {
   private readonly _mediaChromeController = inject(MediaChromeController);
   private readonly _config = inject(MEDIA_PLAYER_CONFIG);
   private readonly _directionality = inject(Directionality);
+  /** Tells focus the keyboard moved from focus a press left behind. */
+  private readonly _inputModalityDetector = inject(InputModalityDetector);
   /**
    * Optional: only apps that call `provideViewport()` register it, and without
    * it the compact layout simply stays off.
@@ -139,13 +149,22 @@ export class VideoPlayer {
   // State
   private readonly _videoElement = viewChild.required<ElementRef<HTMLVideoElement>>('videoElement');
   private readonly _pointerIdle = signal(false);
-  private readonly _focusWithin = signal(false);
+  /**
+   * Whether focus is inside the player and the keyboard put it there. Focus a
+   * press leaves behind does not count: it would keep the controls over the
+   * picture for the whole of a playback started by a click.
+   */
+  private readonly _keyboardFocusWithin = signal(false);
+  /** Whether the pointer is over the controls themselves, where they must not fade out from under it. */
+  private readonly _pointerOverControls = signal(false);
   private readonly _attached = signal(false);
   /** Accumulated signed seconds of the in-flight keyboard-seek feedback badge, `null` when hidden. */
   protected readonly seekFeedback = signal<number | null>(null);
   private _hideTimer: ReturnType<typeof setTimeout> | null = null;
   private _seekFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
   private _skipInitialPlayingChange = true;
+  /** Whether the press in progress is a touch that found the controls hidden, and so only brings them back. */
+  private _revealingTouch = false;
 
   protected readonly labels = this._config.labels;
 
@@ -202,8 +221,10 @@ export class VideoPlayer {
     return zones.bottomStart.length > 0 || zones.bottomEnd.length > 0;
   });
   protected readonly controlsHidden: Signal<boolean> = computed(() => {
+    if (this._config.controlsHideDelay === null) return false;
     if (!this._controller.playing()) return false;
-    if (this._focusWithin()) return false;
+    if (this._keyboardFocusWithin()) return false;
+    if (this._pointerOverControls()) return false;
     if (this._mediaChromeController.held()) return false;
     return this._pointerIdle();
   });
@@ -328,17 +349,50 @@ export class VideoPlayer {
     this._armHideTimer();
   }
 
+  /**
+   * A press counts as activity, which is all a touch gives: it moves nothing
+   * before it lands. One that finds the controls hidden is remembered, so the
+   * click it ends in brings them back instead of acting on the picture.
+   */
+  protected onPointerDown(event: PointerEvent): void {
+    this._revealingTouch = event.pointerType === 'touch' && this.controlsHidden();
+    this.onPointerActivity();
+  }
+
+  /**
+   * A mouse that leaves the player is done with it, so the controls go at once
+   * rather than after the delay. A touch leaves with every lift of the finger,
+   * and keeps the delay.
+   */
+  protected onPointerLeave(event: PointerEvent): void {
+    if (event.pointerType !== 'mouse') return;
+    if (!this._controller.playing()) return;
+    this._cancelHideTimer();
+    this._pointerIdle.set(true);
+  }
+
+  /** The pointer coming to rest over the controls keeps them; moving off them starts the delay again. */
+  protected onControlsPointer(over: boolean): void {
+    this._pointerOverControls.set(over);
+    if (!over) this._armHideTimer();
+  }
+
   protected onFocusIn(): void {
-    this._focusWithin.set(true);
+    const modality = this._inputModalityDetector.mostRecentModality;
+    this._keyboardFocusWithin.set(modality !== 'mouse' && modality !== 'touch');
   }
 
   protected onFocusOut(event: FocusEvent): void {
     const relatedTarget = event.relatedTarget as Node | null;
     if (relatedTarget !== null && this._host.nativeElement.contains(relatedTarget)) return;
-    this._focusWithin.set(false);
+    this._keyboardFocusWithin.set(false);
   }
 
   protected onSurfaceClick(): void {
+    if (this._revealingTouch) {
+      this._revealingTouch = false;
+      return;
+    }
     this._controller.togglePlay();
   }
 
@@ -393,7 +447,9 @@ export class VideoPlayer {
 
   private _armHideTimer(): void {
     this._cancelHideTimer();
-    this._hideTimer = setTimeout(() => this._pointerIdle.set(true), this._config.controlsHideDelay);
+    const delay = this._config.controlsHideDelay;
+    if (delay === null) return;
+    this._hideTimer = setTimeout(() => this._pointerIdle.set(true), delay);
   }
 
   private _cancelHideTimer(): void {

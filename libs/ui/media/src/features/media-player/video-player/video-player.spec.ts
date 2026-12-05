@@ -1,3 +1,4 @@
+import { InputModalityDetector } from '@angular/cdk/a11y';
 import { Directionality } from '@angular/cdk/bidi';
 import { Component, inject, signal } from '@angular/core';
 import { ViewportService } from '@thalassic/core';
@@ -702,5 +703,164 @@ describe('VideoPlayer compact layout', () => {
 
     expect(rowTags(fixture)).toEqual(['tls-media-play-toggle']);
     expect(bottom.classList).toContain('bar--edge');
+  });
+});
+
+describe('VideoPlayer controls auto-hide', () => {
+  /** Past the default hide delay, in milliseconds. */
+  const PAST_DELAY = 5000;
+
+  /** Says which kind of input the player is to take the latest one for. */
+  const lastInput = (modality: 'keyboard' | 'mouse' | 'touch'): void => {
+    vi.spyOn(TestBed.inject(InputModalityDetector), 'mostRecentModality', 'get').mockReturnValue(
+      modality,
+    );
+  };
+
+  const parts = (
+    fixture: ComponentFixture<unknown>,
+  ): { player: HTMLElement; video: HTMLVideoElement; chrome: HTMLElement } => {
+    const root = fixture.nativeElement as HTMLElement;
+    return {
+      player: root.querySelector('tls-video-player') as HTMLElement,
+      video: root.querySelector('video') as HTMLVideoElement,
+      chrome: root.querySelector('.chrome') as HTMLElement,
+    };
+  };
+
+  const startPlayback = (fixture: ComponentFixture<unknown>): void => {
+    const { video } = parts(fixture);
+    video.dispatchEvent(new Event('play'));
+    video.dispatchEvent(new Event('playing'));
+    fixture.detectChanges();
+  };
+
+  const hidden = (fixture: ComponentFixture<unknown>): boolean => {
+    fixture.detectChanges();
+    return parts(fixture).player.classList.contains('tls-video-player--controls-hidden');
+  };
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('hides the controls during playback though a press left focus in the player', async () => {
+    const fixture = await setupLayout(undefined);
+    lastInput('mouse');
+    parts(fixture).player.focus();
+    startPlayback(fixture);
+
+    vi.advanceTimersByTime(PAST_DELAY);
+
+    expect(hidden(fixture)).toBe(true);
+  });
+
+  it('keeps the controls shown during playback while the keyboard has focus in the player', async () => {
+    const fixture = await setupLayout(undefined);
+    lastInput('keyboard');
+    parts(fixture).player.focus();
+    startPlayback(fixture);
+
+    vi.advanceTimersByTime(PAST_DELAY);
+    expect(hidden(fixture)).toBe(false);
+
+    parts(fixture).player.blur();
+    expect(hidden(fixture)).toBe(true);
+  });
+
+  it('hides the controls at once when a mouse leaves the player during playback', async () => {
+    const fixture = await setupLayout(undefined);
+    const { player } = parts(fixture);
+    startPlayback(fixture);
+    player.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }));
+    expect(hidden(fixture)).toBe(false);
+
+    player.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+
+    expect(hidden(fixture)).toBe(true);
+  });
+
+  it('keeps the controls for the delay after a touch lifts, which also leaves the player', async () => {
+    const fixture = await setupLayout(undefined);
+    const { player } = parts(fixture);
+    startPlayback(fixture);
+    player.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+
+    player.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+    expect(hidden(fixture)).toBe(false);
+
+    vi.advanceTimersByTime(PAST_DELAY);
+    expect(hidden(fixture)).toBe(true);
+  });
+
+  it('keeps the controls shown while the pointer rests over them, and hides them after it moves off', async () => {
+    const fixture = await setupLayout(undefined);
+    const { chrome } = parts(fixture);
+    startPlayback(fixture);
+
+    chrome.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    vi.advanceTimersByTime(PAST_DELAY);
+    expect(hidden(fixture)).toBe(false);
+
+    chrome.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    vi.advanceTimersByTime(PAST_DELAY);
+    expect(hidden(fixture)).toBe(true);
+  });
+
+  it('brings hidden controls back on a touch of the picture without pausing, and pauses on the next', async () => {
+    const fixture = await setupLayout(undefined);
+    const { video } = parts(fixture);
+    const controller = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaController);
+    const toggle = vi.spyOn(controller, 'togglePlay');
+    startPlayback(fixture);
+    vi.advanceTimersByTime(PAST_DELAY);
+    expect(hidden(fixture)).toBe(true);
+
+    video.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    video.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(toggle).not.toHaveBeenCalled();
+    expect(hidden(fixture)).toBe(false);
+
+    video.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    video.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses on a mouse click of the picture even while the controls are hidden', async () => {
+    const fixture = await setupLayout(undefined);
+    const { video } = parts(fixture);
+    const controller = fixture.debugElement
+      .query(By.directive(VideoPlayer))
+      .injector.get(MediaController);
+    const toggle = vi.spyOn(controller, 'togglePlay');
+    startPlayback(fixture);
+    vi.advanceTimersByTime(PAST_DELAY);
+    expect(hidden(fixture)).toBe(true);
+
+    video.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+    video.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('never hides the controls where the hide delay is turned off', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MEDIA_PLAYER_CONFIG,
+          useValue: {
+            ...DEFAULT_MEDIA_PLAYER_CONFIG,
+            controlsHideDelay: null,
+          } satisfies MediaPlayerConfig,
+        },
+      ],
+    });
+    const fixture = await setupLayout(undefined);
+    startPlayback(fixture);
+
+    vi.advanceTimersByTime(PAST_DELAY * 4);
+
+    expect(hidden(fixture)).toBe(false);
   });
 });
