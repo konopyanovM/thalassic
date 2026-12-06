@@ -18,10 +18,40 @@
   // rather than left to inherit, since a view-transition name has to be unique
   // across the document and so belongs to one strip at a time.
   --tls-tabs-content-transition-name: none;
+  // How far below the scroller's top edge a sticky header is held. Also the
+  // margin the tabs keep from that edge when they are scrolled back up to it,
+  // so the header lands exactly where it was held.
+  --tls-tabs-sticky-top: 0px;
+  // The lift a sticky header takes while the panel scrolls beneath it, so it
+  // reads as floating over the content rather than as part of it.
+  --tls-tabs-stuck-shadow: var(--overlay-shadow);
 
   display: flex;
   flex-direction: column;
   gap: var(--tls-tabs-gap);
+
+  &.tls-tabs--sticky-header {
+    scroll-margin-block-start: var(--tls-tabs-sticky-top);
+
+    // Above the panel, whose content scrolls beneath it.
+    > .tls-tab-header {
+      position: sticky;
+      top: var(--tls-tabs-sticky-top);
+      z-index: 1;
+
+      transition: box-shadow var(--motion-fast);
+    }
+
+    // The panel keeps its content's stacking to itself, so a control lifted
+    // within it still passes beneath the header rather than over it.
+    > .tls-tabs-content {
+      isolation: isolate;
+    }
+  }
+
+  &.tls-tabs--header-stuck > .tls-tab-header {
+    box-shadow: var(--tls-tabs-stuck-shadow);
+  }
 
   .tls-tabs-content {
     padding: var(--tls-tabs-content-padding);

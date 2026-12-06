@@ -5,8 +5,10 @@ import {
   TabPanel,
   Tabs as AriaTabs,
 } from '@angular/aria/tabs';
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
+  afterEveryRender,
+  afterRenderEffect,
   booleanAttribute,
   Component,
   computed,
@@ -14,12 +16,14 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   InputSignal,
   InputSignalWithTransform,
   model,
   ModelSignal,
   Signal,
+  signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -50,6 +54,12 @@ import { SLIDING_TABS_VARIANTS } from './tabs.constants';
 export class Tabs {
   // Injections
   private readonly _config: TabsConfig = inject(TABS_CONFIG);
+  /** The tabs element, brought back into view when a tab is chosen under a stuck header. */
+  private readonly _elementRef: ElementRef<HTMLElement> = inject(ElementRef);
+  /** Schedules the scroll that follows a choice for after the new panel is drawn. */
+  private readonly _injector = inject(Injector);
+  /** Where the scrolling of any scroller holding the tabs is heard. */
+  private readonly _document = inject(DOCUMENT);
 
   // Inputs
   public readonly variant: InputSignal<tabsVariant> = input<tabsVariant>(this._config.variant);
@@ -74,6 +84,17 @@ export class Tabs {
     this._config.rounded,
     { transform: booleanAttribute },
   );
+  /**
+   * Holds the header strip at the top of the scroller, offset by
+   * `--tls-tabs-sticky-top`, while the panel beneath it scrolls by, lifted off
+   * it by `--tls-tabs-stuck-shadow` for as long as it is held. A tab chosen
+   * while the strip is held there brings the tabs back up to it, so the panel
+   * newly shown opens at its start rather than part way down.
+   */
+  public readonly stickyHeader: InputSignalWithTransform<boolean, unknown> = input<
+    boolean,
+    unknown
+  >(this._config.stickyHeader, { transform: booleanAttribute });
   public readonly selected: ModelSignal<tabValue | undefined> = model<tabValue | undefined>(
     undefined,
   );
@@ -84,6 +105,12 @@ export class Tabs {
 
   // State
   protected tabs: Signal<readonly Tab[]> = contentChildren(Tab);
+  /**
+   * Whether the sticky header is held at the top of the scroller, with the
+   * panel scrolling beneath it — the state in which it is lifted off the
+   * panel. Read again on every scroll.
+   */
+  protected readonly isHeaderStuck = signal(false);
 
   // Queries
   /** Each tab's header control, in the order of the projected tabs. */
@@ -104,6 +131,9 @@ export class Tabs {
     array.push(`${className}--${this.variant()}`);
     array.push(`${className}--${this.orientation()}`);
     array.push(`${className}--header-${this.headerPosition()}`);
+
+    if (this.stickyHeader()) array.push(`${className}--sticky-header`);
+    if (this.stickyHeader() && this.isHeaderStuck()) array.push(`${className}--header-stuck`);
 
     return array;
   });
@@ -152,6 +182,32 @@ export class Tabs {
       orientation: this.orientation,
     });
 
+    afterRenderEffect(onCleanup => {
+      if (!this.stickyHeader()) return;
+
+      const view = this._document.defaultView;
+      if (!view) return;
+
+      // Read once a frame at most, however many scroll events a frame brings.
+      let frame = 0;
+      const measure = (): void => {
+        frame = 0;
+        this.isHeaderStuck.set(this._isHeaderStuck());
+      };
+      const onScroll = (): void => {
+        if (frame === 0) frame = view.requestAnimationFrame(measure);
+      };
+
+      // A scroll event does not bubble, but is captured at the document: the
+      // scroller the tabs sit in, whichever it is, reports there.
+      this._document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+      measure();
+      onCleanup(() => {
+        this._document.removeEventListener('scroll', onScroll, { capture: true });
+        if (frame !== 0) view.cancelAnimationFrame(frame);
+      });
+    });
+
     effect(() => {
       if (this.selected() !== undefined) return;
 
@@ -187,5 +243,53 @@ export class Tabs {
     const control = this._tabControls()[index];
     if (!control) return;
     control.nativeElement.focus();
+  }
+
+  // Protected methods
+  /**
+   * Selects the tab the person chose in the strip. With a sticky header held
+   * away from the tabs' top edge, the panel shown in its place would open
+   * wherever the previous one had been scrolled to; the tabs are scrolled back
+   * up to the header instead. Whether the header is held is taken from the
+   * last scroll rather than measured here: by the time a choice arrives the
+   * panels may already have been swapped, and the new one not yet filled,
+   * which for a moment cuts the tabs short and releases the header.
+   */
+  protected choose(value: tabValue | undefined): void {
+    const shouldReturnToTop = this.stickyHeader() && this.isHeaderStuck();
+    this.selected.set(value);
+    if (!shouldReturnToTop) return;
+
+    const view = this._document.defaultView;
+    if (!view) return;
+
+    // The new panel is created and then filled over more than one pass of the
+    // render that follows, and a layout read between them clamps the scroller
+    // to the shortened tabs. Holding the tabs at the header after every pass
+    // until the frame is drawn lands them there however many passes it takes.
+    // Instant, as the panel itself changes: a glide would scroll the reader
+    // through content they did not ask to see.
+    const hold = afterEveryRender(
+      () => {
+        this._elementRef.nativeElement.scrollIntoView({ block: 'start', behavior: 'instant' });
+      },
+      { injector: this._injector },
+    );
+    view.requestAnimationFrame(() => hold.destroy());
+  }
+
+  // Private methods
+  /**
+   * Whether the sticky header is held at the top of the scroller: it then sits
+   * further down the tabs than its place at their top edge. The half pixel
+   * absorbs rounding of fractional layout.
+   */
+  private _isHeaderStuck(): boolean {
+    const tabList = this._tabList();
+    if (!tabList) return false;
+
+    const headerTop = tabList.nativeElement.getBoundingClientRect().top;
+    const hostTop = this._elementRef.nativeElement.getBoundingClientRect().top;
+    return headerTop > hostTop + 0.5;
   }
 }

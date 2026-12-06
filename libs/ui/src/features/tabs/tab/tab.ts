@@ -1,6 +1,7 @@
 import {
   booleanAttribute,
   Component,
+  computed,
   contentChild,
   input,
   InputSignal,
@@ -10,11 +11,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { tabValue } from '../tabs.types';
+import { TabContentDirective } from './tab-content.directive';
 
 /**
  * A declarative content holder: the host element itself is never rendered. `tls-tabs`
  * reads the captured content/header templates and renders them inside its own
- * `ngTabPanel`/`ngTabContent` structure, which enables lazy panel rendering.
+ * `ngTabPanel`/`ngTabContent` structure, attaching a panel only once it is first
+ * shown. Projected content is still created with the page that holds it; content
+ * given as an `ng-template[tlsTabContent]` is created only when its panel is.
  */
 @Component({
   selector: 'tls-tab',
@@ -32,6 +36,16 @@ export class Tab {
   // State
   public readonly headerTemplateRef: Signal<TemplateRef<unknown> | undefined> =
     contentChild<TemplateRef<unknown>>('tabHeader');
-  public readonly contentTemplateRef: Signal<TemplateRef<unknown>> =
+  /** The panel's content: the lazy template where one is given, else what is projected. */
+  public readonly contentTemplateRef: Signal<TemplateRef<unknown>> = computed(() => {
+    const lazyContent = this._lazyContent();
+    return lazyContent ? lazyContent.templateRef : this._projectedContent();
+  });
+
+  /** Content given as a template, created only once its panel is shown. */
+  private readonly _lazyContent: Signal<TabContentDirective | undefined> =
+    contentChild(TabContentDirective);
+  /** Content projected into the tab, wrapped in a template of its own. */
+  private readonly _projectedContent: Signal<TemplateRef<unknown>> =
     viewChild.required<TemplateRef<unknown>>('tabContent');
 }

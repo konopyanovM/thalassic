@@ -25,6 +25,7 @@ const meta: Meta<TabsComponent> = {
     headerAlign: 'stretch',
     itemsAlign: 'start',
     rounded: false,
+    stickyHeader: false,
   },
   argTypes: {
     variant: {
@@ -48,6 +49,9 @@ const meta: Meta<TabsComponent> = {
       options: STORY_TABS_ITEMS_ALIGN_OPTIONS,
     },
     rounded: {
+      control: { type: 'boolean' },
+    },
+    stickyHeader: {
       control: { type: 'boolean' },
     },
   },
@@ -87,6 +91,34 @@ export const CustomHeaderTemplate: Story = {
        </tls-tab>
        <tls-tab value="2" label="label3">Content 3</tls-tab>
     </tls-tabs>
+    `,
+  }),
+};
+
+/**
+ * The header held at the top of a scroller while long panels scroll beneath
+ * it. Scroll down, then choose another tab: the new panel opens at its start.
+ */
+export const StickyHeader: Story = {
+  args: { stickyHeader: true, variant: 'segmented', selected: '0' },
+  render: args => ({
+    props: { ...args, paragraphs: Array.from({ length: 24 }, (_, index) => index + 1) },
+    template: `
+    <div style="height: 480px; overflow: auto; padding: 16px;">
+      <p style="height: 240px;">Content above the tabs</p>
+      <tls-tabs ${argsToTemplate(args)}>
+        <tls-tab value="0" label="First">
+          @for (paragraph of paragraphs; track paragraph) {
+            <p>First panel, paragraph {{ paragraph }}</p>
+          }
+        </tls-tab>
+        <tls-tab value="1" label="Second">
+          @for (paragraph of paragraphs; track paragraph) {
+            <p>Second panel, paragraph {{ paragraph }}</p>
+          }
+        </tls-tab>
+      </tls-tabs>
+    </div>
     `,
   }),
 };

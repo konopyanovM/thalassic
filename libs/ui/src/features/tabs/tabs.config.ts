@@ -17,6 +17,11 @@ export interface TabsConfig {
    * own `rounded` input is left unset.
    */
   rounded: boolean;
+  /**
+   * Holds the header strip at the top of the scroller while its panel scrolls
+   * beneath it, wherever the strip's own `stickyHeader` input is left unset.
+   */
+  stickyHeader: boolean;
 }
 
 export const DEFAULT_TABS_CONFIG: TabsConfig = {
@@ -26,4 +31,5 @@ export const DEFAULT_TABS_CONFIG: TabsConfig = {
   headerAlign: 'stretch',
   itemsAlign: 'start',
   rounded: false,
+  stickyHeader: false,
 };

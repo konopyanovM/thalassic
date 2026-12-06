@@ -11,6 +11,7 @@ export {
   formatSkeletonRange,
   formatStandalone,
   titlecaseFirstWord,
+  QUERY_SYNC_NAVIGATION,
 } from './abstract';
 export type { FormControlConfig, errorTrigger } from './abstract';
 export { settleCurve } from './abstract/drag-motion/settle-curve';

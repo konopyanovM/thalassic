@@ -1,5 +1,6 @@
 import { Directive, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { QUERY_SYNC_NAVIGATION } from './query-sync.constants';
 
 @Directive()
 export abstract class QuerySyncDirective {
@@ -12,6 +13,7 @@ export abstract class QuerySyncDirective {
       queryParams: { [param]: value },
       queryParamsHandling: 'merge',
       replaceUrl: true,
+      info: QUERY_SYNC_NAVIGATION,
     });
   }
 

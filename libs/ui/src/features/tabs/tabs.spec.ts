@@ -232,3 +232,132 @@ describe('Tabs selection mark', () => {
     expect(markState()).toBeNull();
   });
 });
+
+@Component({
+  imports: [Tabs, Tab],
+  template: `
+    <tls-tabs [stickyHeader]="stickyHeader()">
+      <tls-tab value="tab-1" label="Tab 1">Content 1</tls-tab>
+      <tls-tab value="tab-2" label="Tab 2">Content 2</tls-tab>
+    </tls-tabs>
+  `,
+})
+class StickyTestHostComponent {
+  readonly stickyHeader = signal(true);
+}
+
+// A header held at the top of the scroller has left the tabs' own top edge
+// behind it; choosing a tab there brings the tabs back up, so the panel newly
+// shown starts right under the header instead of part way down.
+describe('Tabs sticky header', () => {
+  let fixture: ComponentFixture<StickyTestHostComponent>;
+  let host: HTMLElement;
+  let header: HTMLElement;
+  let scrollIntoView: ReturnType<typeof vi.fn<(options?: ScrollIntoViewOptions) => void>>;
+
+  /** Places the host and its header as the browser would: the header `offset` pixels below the host's top. */
+  const placeHeader = (offset: number): void => {
+    host.getBoundingClientRect = () => new DOMRect(0, -400, 320, 1200);
+    header.getBoundingClientRect = () => new DOMRect(0, -400 + offset, 320, 48);
+  };
+
+  /** Lets the tabs read the header's place, as they do on every scroll. */
+  const settleScroll = async (): Promise<void> => {
+    document.dispatchEvent(new Event('scroll'));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await fixture.whenStable();
+  };
+
+  const chooseSecondTab = async (): Promise<void> => {
+    const controls = header.querySelectorAll<HTMLButtonElement>('.tls-tab-header__item-control');
+    controls[1].click();
+    await fixture.whenStable();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [StickyTestHostComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(StickyTestHostComponent);
+    document.body.append(fixture.nativeElement);
+    await fixture.whenStable();
+    host = fixture.nativeElement.querySelector('tls-tabs') as HTMLElement;
+    header = host.querySelector('.tls-tab-header') as HTMLElement;
+    scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>();
+    host.scrollIntoView = scrollIntoView;
+  });
+
+  afterEach(() => {
+    fixture.nativeElement.remove();
+  });
+
+  it('should mark the host only when the header is sticky', async () => {
+    expect(host.classList).toContain('tls-tabs--sticky-header');
+
+    fixture.componentInstance.stickyHeader.set(false);
+    await fixture.whenStable();
+
+    expect(host.classList).not.toContain('tls-tabs--sticky-header');
+  });
+
+  it('should bring the tabs to the top of the scroller when a tab is chosen while the header is stuck', async () => {
+    placeHeader(400);
+
+    await settleScroll();
+
+    await chooseSecondTab();
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
+  });
+
+  it('should go by where the header was held before the choice, not where the swap leaves it', async () => {
+    placeHeader(400);
+    await settleScroll();
+    // Swapping panels can cut the tabs short for a moment, releasing the header.
+    placeHeader(0);
+
+    await chooseSecondTab();
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
+  });
+
+  it('should leave the scroll alone when a tab is chosen while the header is in place', async () => {
+    placeHeader(0);
+
+    await settleScroll();
+
+    await chooseSecondTab();
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('should mark the header stuck while a scroll holds it, and release it after', async () => {
+    placeHeader(400);
+    document.dispatchEvent(new Event('scroll'));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await fixture.whenStable();
+
+    expect(host.classList).toContain('tls-tabs--header-stuck');
+
+    placeHeader(0);
+    document.dispatchEvent(new Event('scroll'));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await fixture.whenStable();
+
+    expect(host.classList).not.toContain('tls-tabs--header-stuck');
+  });
+
+  it('should leave the scroll alone when the header is not sticky', async () => {
+    fixture.componentInstance.stickyHeader.set(false);
+    await fixture.whenStable();
+    placeHeader(400);
+
+    await settleScroll();
+
+    await chooseSecondTab();
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});

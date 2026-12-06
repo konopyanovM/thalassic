@@ -5,7 +5,8 @@
   [class]="headerClasses()"
   [orientation]="orientation()"
   [softDisabled]="false"
-  [(selectedTab)]="selected"
+  [selectedTab]="selected()"
+  (selectedTabChange)="choose($event)"
   [attr.aria-label]="ariaLabel() ?? null"
   [attr.aria-labelledby]="ariaLabelledby() ?? null"
 >

@@ -1,11 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, RouterOutlet } from '@angular/router';
+import { NavigationStart, provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Tab } from './tab';
 import { Tabs } from './tabs';
 import { TabsQuerySyncDirective } from './tabs-query-sync.directive';
 import { tabValue } from './tabs.types';
+import { QUERY_SYNC_NAVIGATION } from '../../abstract/query-sync';
 
 @Component({
   imports: [RouterOutlet, Tab, Tabs, TabsQuerySyncDirective],
@@ -63,5 +64,23 @@ describe('TabsQuerySyncDirective', () => {
     await select(harness, page);
 
     expect(TestBed.inject(Router).url).toBe('/page/detail/7?tab=second');
+  });
+
+  it('marks the address update as one a control made, for whatever manages the scroll', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/page', TabsPage);
+    harness.detectChanges();
+    const router = TestBed.inject(Router);
+    const infos: unknown[] = [];
+    const subscription = router.events.subscribe(event => {
+      if (!(event instanceof NavigationStart)) return;
+      const navigation = router.currentNavigation();
+      if (navigation) infos.push(navigation.extras.info);
+    });
+
+    await select(harness, page);
+    subscription.unsubscribe();
+
+    expect(infos).toEqual([QUERY_SYNC_NAVIGATION]);
   });
 });
