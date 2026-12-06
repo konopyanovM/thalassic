@@ -355,6 +355,19 @@ describe('Popover', () => {
       expect(queryPanel()?.classList.contains('tls-popover--sheet')).toBe(false);
     });
 
+    it('should take focus as a sheet even when asked to keep it on its owner', async () => {
+      await configureSheet(true, true);
+      host.keepFocusOnPress.set(true);
+      fixture.detectChanges();
+      trigger.focus();
+
+      getPopover().open(trigger);
+      fixture.detectChanges();
+      TestBed.inject(ApplicationRef).tick();
+
+      expect(queryPanel()?.contains(document.activeElement)).toBe(true);
+    });
+
     it('should still dismiss a sheet on backdrop click', async () => {
       await configureSheet(true, true);
 

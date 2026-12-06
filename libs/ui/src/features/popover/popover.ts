@@ -158,8 +158,8 @@ export class Popover {
    * opened from, such as a swatch picker beside a tile, stays beside it.
    *
    * A sheet is modal: it always takes a backdrop and blocks the page's scroll, whatever
-   * `backdrop` says, and it is dismissed by the backdrop, Escape, or a drag toward the
-   * bottom edge.
+   * `backdrop` says, takes focus whatever `keepFocusOnPress` says, and it is dismissed by
+   * the backdrop, Escape, or a drag toward the bottom edge.
    */
   public readonly sheet = input(false, { transform: booleanAttribute });
 
@@ -206,14 +206,17 @@ export class Popover {
       panelClass: this.panelClass(),
       ...(isSheet ? { presentation: 'sheet' as const } : { hasBackdrop: this.backdrop() }),
       insideElements: [originElement],
-      keepFocusOnPanePress: this.keepFocusOnPress(),
+      // A sheet is modal, covering the page its owner sits on: focus left
+      // behind with the owner would sit under the backdrop, out of reach, so a
+      // sheet takes focus whatever `keepFocusOnPress` says.
+      keepFocusOnPanePress: !isSheet && this.keepFocusOnPress(),
       onClose: cause => {
         this._returnFocus(cause);
         this.closed.emit(cause);
       },
     });
 
-    if (!this.keepFocusOnPress()) this._takeFocusOnceShown();
+    if (isSheet || !this.keepFocusOnPress()) this._takeFocusOnceShown();
   }
 
   public close(): void {
