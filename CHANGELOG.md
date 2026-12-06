@@ -1,3 +1,27 @@
+## 22.29.0 (2026-12-06)
+
+### 🚀 Features
+
+- **skeleton:** pulse the fill instead of sweeping a band across it ([72d318e](https://github.com/konopyanovM/thalassic/commit/72d318e))
+- **tabs:** let a segmented strip round its ends into a pill ([5b1b395](https://github.com/konopyanovM/thalassic/commit/5b1b395))
+- **ui:** count a list value's items in the form item counter, and take pasted files with tlsFilePasteTarget ([cc33ec1](https://github.com/konopyanovM/thalassic/commit/cc33ec1))
+- **ui/calendar:** collapse a month to one week and draw only its own days ([89d7711](https://github.com/konopyanovM/thalassic/commit/89d7711))
+- **ui/calendar:** replace hidden outside days with a run of weeks that carries on across months ([16e2230](https://github.com/konopyanovM/thalassic/commit/16e2230))
+- **ui/calendar:** page a run of weeks by a swipe, as a month ([2477aaa](https://github.com/konopyanovM/thalassic/commit/2477aaa))
+- **ui/calendar:** set back days outside the month a run starts from ([d859d02](https://github.com/konopyanovM/thalassic/commit/d859d02))
+- **ui/popover:** open as a bottom sheet at or below the sheet breakpoint when asked ([dd52345](https://github.com/konopyanovM/thalassic/commit/dd52345))
+- **ui/tabs:** sticky header, lazy tab content and a query-sync navigation marker ([79342ab](https://github.com/konopyanovM/thalassic/commit/79342ab))
+
+### 🩹 Fixes
+
+- **ui/calendar:** hold the rows at their resting height while a dense month pages ([00f1935](https://github.com/konopyanovM/thalassic/commit/00f1935))
+- **ui/popover:** take focus as a sheet even when asked to keep it on its owner ([032df7e](https://github.com/konopyanovM/thalassic/commit/032df7e))
+- **ui/tabs:** hold only a leading strip, read it again on resize, and take a lazy template from the tab's own content ([9268446](https://github.com/konopyanovM/thalassic/commit/9268446))
+
+### ❤️ Thank You
+
+- konopyanov
+
 ## 22.28.2 (2026-12-05)
 
 ### 🚀 Features
