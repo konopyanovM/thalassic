@@ -1,0 +1,37 @@
+@use 'sass:list';
+@use 'sass:map';
+@use 'sass:meta';
+
+// The categorical colours chart series take in order, one set per mode. The
+// order is what keeps neighbouring series apart for colour-blind readers, not a
+// matter of taste: the default set clears every adjacent-pair check of the
+// data-viz palette validator in both modes, recorded with the procedure for a
+// replacement in `docs/charts-palette.md`. Dark is its own set of steps for the
+// dark surface, not a flip of light.
+$-default-chart-series: (
+  'light': (#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647),
+  'dark': (#338ced, #e76624, #00a888, #d28e05, #e24d8b, #0aac23, #9887ef, #eb6263),
+);
+
+// A consumer's own series colours per mode, configurable through the theme's
+// `@use … with (…)`; a mode left out keeps the default set. Each mode holds
+// exactly eight colours, re-validated by the procedure in
+// `docs/charts-palette.md` against the surfaces the charts are drawn on.
+$chart-series: () !default;
+
+@each $mode, $colors in $chart-series {
+  @if not map.has-key($-default-chart-series, $mode) {
+    @error 'Unknown mode `#{$mode}` in `$chart-series`; expected `light` or `dark`.';
+  }
+  @if meta.type-of($colors) != 'list' or list.length($colors) != 8 {
+    @error 'Mode `#{$mode}` in `$chart-series` must list eight colours.';
+  }
+}
+
+// Default series colours with the configured modes applied.
+$-series: map.merge($-default-chart-series, $chart-series);
+
+/// The eight series colours of a mode, in order.
+@function colors($mode) {
+  @return map.get($-series, $mode);
+}

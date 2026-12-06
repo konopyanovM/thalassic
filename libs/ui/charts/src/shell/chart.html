@@ -1,0 +1,50 @@
+<!-- The plot fills the box the chart is given; Chart.js sizes the canvas to it. -->
+<div class="tls-chart__plot">
+  <canvas
+    #canvas
+    role="img"
+    [attr.aria-label]="ariaLabel()"
+    [attr.aria-describedby]="ariaDescribedby() ?? null"></canvas>
+</div>
+
+@if (showsLegend()) {
+  <!-- Names every series in text, so colour never carries identity alone; each
+       entry shows or hides its series, as a chart legend does on every platform. -->
+  <ul class="tls-chart__legend">
+    @for (entry of legendEntries(); track $index) {
+      <li>
+        <button
+          type="button"
+          class="tls-chart__legend-item"
+          [attr.aria-pressed]="entry.shown"
+          (click)="toggleEntry($index)">
+          <span class="tls-chart__legend-swatch" [style.background-color]="entry.cssColor"></span>
+          {{ entry.label }}
+        </button>
+      </li>
+    }
+  </ul>
+}
+
+<!-- The chart's values as text: the canvas is a picture assistive technology
+     cannot read. -->
+<table class="tls-chart__table">
+  <caption>{{ ariaLabel() }}</caption>
+  <thead>
+    <tr>
+      @for (heading of table().head; track $index) {
+        <th scope="col">{{ heading }}</th>
+      }
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of table().rows; track $index) {
+      <tr>
+        <th scope="row">{{ row.label }}</th>
+        @for (cell of row.cells; track $index) {
+          <td>{{ cell }}</td>
+        }
+      </tr>
+    }
+  </tbody>
+</table>

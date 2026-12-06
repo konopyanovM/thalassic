@@ -3,6 +3,7 @@
 // load. Of the role module only the configurable map is public.
 @forward 'palettes';
 @forward 'roles' show $role-tones;
+@forward 'chart-series' show $chart-series;
 
 @forward 'components';
 @forward 'mixins';

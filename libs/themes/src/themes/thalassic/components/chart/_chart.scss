@@ -1,19 +1,132 @@
+@use 'sass:list';
+@use '@thalassic/core/styles' as core;
+@use '../../chart-series';
+@use '../../mixins' as mixins;
+
+// The series palette, root-wide so a legend or a key drawn outside a chart can
+// name a series in the colour its chart gives it.
+:root {
+  @for $slot from 1 through 8 {
+    --tls-chart-series-#{$slot}: #{list.nth(chart-series.colors('light'), $slot)};
+  }
+
+  &.tls-dark {
+    @for $slot from 1 through 8 {
+      --tls-chart-series-#{$slot}: #{list.nth(chart-series.colors('dark'), $slot)};
+    }
+  }
+}
+
+// Every chart reads its look from these tokens through `getComputedStyle`, so a
+// consumer restyles one chart, or all of them, by setting a token on it or on
+// any ancestor.
 .tls-chart {
-  --tls-chart-x-axis-color: var(--color-outline);
-  --tls-chart-x-grid-color: var(--color-outline-variant);
-  --tls-chart-x-ticks-color: var(--color-on-surface);
+  // The surface the chart is drawn on: the ring around overlapping points and
+  // the gap between stacked segments are drawn in it. Set it on the container
+  // when the chart sits on a raised surface.
+  --tls-chart-surface: var(--color-surface);
 
-  --tls-chart-y-axis-color: var(--color-outline);
-  --tls-chart-y-grid-color: var(--color-outline-variant);
-  --tls-chart-y-ticks-color: var(--color-on-surface);
+  // A series past the eighth, or one asked to carry no hue.
+  --tls-chart-series-neutral: var(--color-outline);
 
-  --tls-chart-r-angle-lines-color: var(--color-outline);
-  --tls-chart-r-grid-color: var(--color-outline-variant);
-  --tls-chart-r-ticks-color: var(--color-on-surface);
-  --tls-chart-r-ticks-backdrop-color: var(--color-surface);
-  --tls-chart-r-labels-color: var(--color-on-surface);
+  // Recessive chrome: the grid and axes recede behind the data.
+  --tls-chart-grid-color: var(--color-outline-variant);
+  --tls-chart-axis-color: var(--color-outline-variant);
+  --tls-chart-ticks-color: var(--color-on-surface-variant);
 
-  --tls-chart-background-color: transparent;
-  --tls-chart-border-color: transparent;
-  --tls-chart-color: transparent;
+  --tls-chart-tooltip-background: var(--surface-overlay);
+  --tls-chart-tooltip-color: var(--color-on-surface);
+  --tls-chart-tooltip-secondary-color: var(--color-on-surface-variant);
+  --tls-chart-tooltip-radius: var(--radius-md);
+
+  // Mark sizes from the data-viz mark specs: a 2px line, an 8px point.
+  --tls-chart-line-width: 2px;
+  --tls-chart-point-radius: 4px;
+  --tls-chart-bar-radius: var(--radius-sm);
+  // The low wash an area fills below its line.
+  --tls-chart-area-opacity: 0.16;
+
+  // The largest bubble's radius; every other bubble's area is in proportion.
+  --tls-chart-bubble-max-radius: 24px;
+
+  --tls-chart-min-height: 12rem;
+  --tls-chart-legend-swatch-size: 10px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+
+  // The canvas sizes itself to this box, which fills whatever the host is
+  // given, never less than a readable minimum.
+  &__plot {
+    position: relative;
+
+    min-height: var(--tls-chart-min-height);
+
+    flex: 1;
+  }
+
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-3);
+  }
+
+  // A legend entry toggles its series, as a chart legend does on every
+  // platform; a hidden series keeps its place, struck through and faded.
+  &__legend-item {
+    position: relative;
+
+    padding: var(--spacing-1);
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+
+    border: none;
+    border-radius: var(--radius-sm);
+
+    background: none;
+
+    font-family: inherit;
+    font-size: var(--font-caption-size);
+    line-height: var(--font-caption-line-height);
+    color: var(--color-on-surface-variant);
+
+    cursor: pointer;
+
+    @include mixins.touch-target(var(--control-height-sm));
+
+    @include core.hover-capable {
+      &:hover {
+        color: var(--color-on-surface);
+      }
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &[aria-pressed='false'] {
+      text-decoration: line-through;
+
+      .tls-chart__legend-swatch {
+        opacity: 0.38;
+      }
+    }
+  }
+
+  &__legend-swatch {
+    width: var(--tls-chart-legend-swatch-size);
+    height: var(--tls-chart-legend-swatch-size);
+
+    flex-shrink: 0;
+
+    border-radius: 2px;
+  }
+
+  // The values as text, for assistive technology; the canvas is a picture.
+  &__table {
+    @include core.visually-hidden;
+  }
 }

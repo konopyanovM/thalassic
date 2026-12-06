@@ -1,3 +1,5 @@
+@use '../../mixins/index' as mixins;
+
 // Container-level styles for `tls-tabs` (layout, content panel). The header
 // strip itself is the shared `.tls-tab-header` block (components/tab-header),
 // which `tls-tabs` renders as its tablist and `tls-tab-nav` renders as router
@@ -39,7 +41,11 @@
       top: var(--tls-tabs-sticky-top);
       z-index: 1;
 
-      transition: box-shadow var(--motion-fast) var(--motion-ease-in-out);
+      // The lift says the strip floats over the panel, a state, so it eases
+      // in at the essential level.
+      @include mixins.motion(essential) {
+        transition: box-shadow var(--motion-fast) var(--motion-ease-in-out);
+      }
     }
 
     // The panel keeps its content's stacking to itself, so a control lifted
