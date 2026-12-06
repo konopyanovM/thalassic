@@ -96,17 +96,6 @@
       grid-auto-rows: minmax(var(--spacing-11), 1fr);
     }
 
-    // A month-navigation scroll or paging drag in flight: rows pin to the resting height the
-    // component measured, so the widened window slides through a viewport of unchanged size,
-    // carried by the travel the component writes. Declared after the dense layout's row sizing
-    // so the pin wins wherever both apply.
-    &--dragging,
-    &--settling {
-      grid-auto-rows: var(--tls-calendar-scroll-row-height);
-
-      transform: translateY(var(--tls-calendar-grid-offset));
-    }
-
     // Only the settle animates, on the spring the component writes for it; the drag itself is
     // direct manipulation, so it tracks the finger at every motion level.
     &--settling {
@@ -552,6 +541,18 @@
         var(--tls-calendar-peek-extent-after)
       );
     }
+  }
+
+  // A month-navigation scroll or paging drag in flight: rows pin to the resting height the
+  // component measured, so the widened window slides through a viewport of unchanged size,
+  // carried by the travel the component writes. The dense and square layouts size the rows with
+  // a selector of two classes, so the pin matches with two as well and is declared after both:
+  // a pin they outrank collapses every widened row to the dense touch-target floor.
+  .tls-calendar-month-view__grid--dragging,
+  .tls-calendar-month-view__grid--settling {
+    grid-auto-rows: var(--tls-calendar-scroll-row-height);
+
+    transform: translateY(var(--tls-calendar-grid-offset));
   }
 
   // The month folding down to one week row or back out of it: the viewport holds the height the
