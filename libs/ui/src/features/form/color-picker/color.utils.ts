@@ -119,9 +119,9 @@ export function hsvToRgb(hsva: Hsva): Rgba {
   const secondary = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
   const offset = value - chroma;
 
-  let red = 0;
-  let green = 0;
-  let blue = 0;
+  let red: number;
+  let green: number;
+  let blue: number;
   if (hue < 60) [red, green, blue] = [chroma, secondary, 0];
   else if (hue < 120) [red, green, blue] = [secondary, chroma, 0];
   else if (hue < 180) [red, green, blue] = [0, chroma, secondary];

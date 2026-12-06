@@ -130,13 +130,13 @@ describe('ImageCompare', () => {
 
   it('clips the before layer from the layout-start edge to the divider', async () => {
     await setPosition(30);
-    expect(beforeLayer().style.clipPath).toBe('inset(0 70% 0 0)');
+    expect(beforeLayer().style.clipPath).toBe('inset(0px 70% 0px 0px)');
 
     host.orientation.set('vertical');
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(beforeLayer().style.clipPath).toBe('inset(0 0 70% 0)');
+    expect(beforeLayer().style.clipPath).toBe('inset(0px 0px 70%)');
   });
 });
 
@@ -180,6 +180,6 @@ describe('ImageCompare (RTL)', () => {
       '.tls-image-compare__before',
     ) as HTMLElement;
 
-    expect(beforeLayer.style.clipPath).toBe('inset(0 0 0 70%)');
+    expect(beforeLayer.style.clipPath).toBe('inset(0px 0px 0px 70%)');
   });
 });

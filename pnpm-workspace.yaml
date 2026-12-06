@@ -6,3 +6,47 @@ allowBuilds:
   msgpackr-extract: true
   nx: true
 autoInstallPeers: true
+
+# Refuse to install any package version until it has been published for this
+# long (minutes). Gives new releases time to surface bugs before we adopt them.
+# 10080 = 1 week, 20160 = 2 weeks.
+minimumReleaseAge: 20160
+
+minimumReleaseAgeExclude:
+  # Nx 24.1.1 and Angular 22.3.2, adopted on 2026-12-06 before they cleared the
+  # delay, at the owner's request: Nx 24.0.6 cannot load Angular 22.3's builders,
+  # so the kit would otherwise stay on Angular 22.2 until Nx 24.1 ages in. Exact
+  # versions, so a later release still waits; delete these entries once both
+  # are past the delay (2026-12-17).
+  - 'nx@24.1.1'
+  - '@nx/angular@24.1.1'
+  - '@nx/devkit@24.1.1'
+  - '@nx/eslint@24.1.1'
+  - '@nx/eslint-plugin@24.1.1'
+  - '@nx/jest@24.1.1'
+  - '@nx/js@24.1.1'
+  - '@nx/playwright@24.1.1'
+  - '@nx/storybook@24.1.1'
+  - '@nx/web@24.1.1'
+  - '@nx/workspace@24.1.1'
+  - '@nx/nx-darwin-arm64@24.1.1'
+  - '@nx/nx-darwin-x64@24.1.1'
+  - '@nx/nx-freebsd-x64@24.1.1'
+  - '@nx/nx-linux-arm-gnueabihf@24.1.1'
+  - '@nx/nx-linux-arm64-gnu@24.1.1'
+  - '@nx/nx-linux-arm64-musl@24.1.1'
+  - '@nx/nx-linux-x64-gnu@24.1.1'
+  - '@nx/nx-linux-x64-musl@24.1.1'
+  - '@nx/nx-win32-arm64-msvc@24.1.1'
+  - '@nx/nx-win32-x64-msvc@24.1.1'
+  - '@angular/aria@22.3.2'
+  - '@angular/cdk@22.3.2'
+  - '@angular/common@22.3.2'
+  - '@angular/compiler@22.3.2'
+  - '@angular/compiler-cli@22.3.2'
+  - '@angular/core@22.3.2'
+  - '@angular/forms@22.3.2'
+  - '@angular/language-service@22.3.2'
+  - '@angular/platform-browser@22.3.2'
+  - '@angular/platform-server@22.3.2'
+  - '@angular/router@22.3.2'

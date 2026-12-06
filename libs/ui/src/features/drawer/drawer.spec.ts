@@ -570,6 +570,7 @@ describe('DrawerService', () => {
       partner.setAttribute('data-tls-drawer-shared', 'title');
       origin.appendChild(partner);
       partner.getBoundingClientRect = () => box(350, 60, 370, 16);
+      partner.style.fontSize = '16px';
 
       service.open(SharedTitleContentComponent, { side: 'bottom', origin });
       const element = drawerElement();
@@ -579,6 +580,7 @@ describe('DrawerService', () => {
       const title = element.querySelector<HTMLElement>('h2');
       expect(title).not.toBeNull();
       if (title === null) return;
+      title.style.fontSize = '32px';
       // As in a browser, the title's box moves with the panel once the panel's
       // animation is running, so it must be read before that starts.
       let panelAnimated = false;
@@ -591,11 +593,12 @@ describe('DrawerService', () => {
       flush();
 
       // The panel starts 340px down, so the title needs 350 − (20 + 340) = −10px
-      // of its own to land on its partner.
+      // of its own to land on its partner, and starts at the partner's type
+      // size: 16px of its own 32px.
       const titleCall = animate.mock.contexts.indexOf(title);
       expect(titleCall).toBeGreaterThanOrEqual(0);
       const [keyframes] = animate.mock.calls[titleCall] as [Keyframe[]];
-      expect(keyframes[0]['transform']).toBe('translate(0px, -10px) scale(1)');
+      expect(keyframes[0]['transform']).toBe('translate(0px, -10px) scale(0.5)');
       origin.remove();
     });
 
