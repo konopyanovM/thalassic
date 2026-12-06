@@ -1,5 +1,16 @@
 @use '../mixins' as mixins;
 
+// Distance the sheet panel has been dragged toward the bottom edge, written by
+// the component while a drag is in flight. Registered as non-inheriting: it
+// changes on every frame of a drag, and inherited it would restyle everything
+// inside the element carrying it each time. It is written and read on that one
+// element.
+@property --tls-popover-drag {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 .tls-popover {
   --tls-popover-padding: var(--spacing-4);
 
@@ -37,6 +48,72 @@
   }
 
   @include mixins.panel-open;
+
+  // Presented as a bottom sheet: full viewport width pinned to the bottom
+  // edge, capped so the page behind stays in view, scrolling its own overflow.
+  // Corners round only at the top — the bottom edge is the viewport's own —
+  // and the safe-area inset keeps the last control above a device's home
+  // indicator.
+  &--sheet {
+    // Pinned to the bottom edge, the popover is a sheet, so it takes the
+    // surface every sheet shares rather than a floating overlay's.
+    --tls-popover-background-color: var(--surface-sheet);
+    --tls-popover-border-radius: var(--sheet-radius);
+    --tls-popover-grabber-length: var(--grabber-length);
+    --tls-popover-grabber-thickness: var(--grabber-thickness);
+    --tls-popover-grabber-inset: var(--grabber-inset);
+
+    position: relative;
+
+    width: 100%;
+    max-height: 85dvh;
+
+    // The head clears the grabber pill; the foot clears the home indicator.
+    padding-block-start: calc(
+      var(--tls-popover-grabber-inset) + var(--tls-popover-grabber-thickness) +
+        var(--tls-popover-padding)
+    );
+    padding-block-end: calc(var(--tls-popover-padding) + env(safe-area-inset-bottom));
+
+    border: none;
+    border-block-start: var(--tls-popover-border-width) solid var(--tls-popover-border-color);
+    border-radius: var(--tls-popover-border-radius) var(--tls-popover-border-radius) 0 0;
+
+    overflow-y: auto;
+
+    @include mixins.squircle {
+      --tls-popover-border-radius: var(--sheet-radius-squircle);
+    }
+
+    @include mixins.overlay-sheet-motion('tls-popover', --tls-popover-drag, tls-popover-sheet-open);
+  }
+
+  // The pill that says the sheet can be dragged toward the bottom edge,
+  // centered along its top edge.
+  &__grabber {
+    position: absolute;
+    inset-block-start: var(--tls-popover-grabber-inset);
+    inset-inline-start: calc(50% - var(--tls-popover-grabber-length) / 2);
+    z-index: 1;
+
+    width: var(--tls-popover-grabber-length);
+    height: var(--tls-popover-grabber-thickness);
+
+    @include mixins.grabber-pill(var(--tls-popover-grabber-thickness));
+  }
+}
+
+// The sheet's travel: in from the viewport's bottom edge on enter, back out
+// the same way on leave and no fade either way — the edge travelling is the
+// whole cue, and a vertical slide needs no direction-flip for RTL.
+@keyframes tls-popover-sheet-open {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
 }
 
 // A popover a field opens (a calendar, a color picker) takes the corners of the

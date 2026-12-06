@@ -1,8 +1,11 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ApplicationRef, Component, signal, viewChild } from '@angular/core';
+import { ViewportService } from '@thalassic/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { overlayPosition } from '../../types';
 import { Popover } from './popover';
+import { DEFAULT_POPOVER_CONFIG } from './popover.config';
+import { POPOVER_CONFIG } from './popover.token';
 
 @Component({
   imports: [Popover],
@@ -13,6 +16,7 @@ import { Popover } from './popover';
       [ariaLabel]="ariaLabel()"
       [panelClass]="panelClass()"
       [keepFocusOnPress]="keepFocusOnPress()"
+      [sheet]="sheet()"
     >
       <p class="popover-content">Content</p>
     </tls-popover>
@@ -23,6 +27,7 @@ class HostComponent {
   public readonly ariaLabel = signal<string | undefined>(undefined);
   public readonly panelClass = signal<string | string[] | undefined>(undefined);
   public readonly keepFocusOnPress = signal(false);
+  public readonly sheet = signal(false);
   public readonly popover = viewChild.required(Popover);
 }
 
@@ -295,5 +300,71 @@ describe('Popover', () => {
     fixture.destroy();
 
     expect(queryPanel()).toBeNull();
+  });
+  describe('sheet presentation (sheet + sheetBelow)', () => {
+    const configureSheet = async (isBelow: boolean, sheet: boolean) => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [HostComponent],
+        providers: [
+          { provide: POPOVER_CONFIG, useValue: { ...DEFAULT_POPOVER_CONFIG, sheetBelow: 'md' } },
+          { provide: ViewportService, useValue: { isBelow: () => signal(isBelow) } },
+        ],
+      }).compileComponents();
+
+      overlayContainer = TestBed.inject(OverlayContainer);
+      overlayContainerElement = overlayContainer.getContainerElement();
+
+      fixture = TestBed.createComponent(HostComponent);
+      host = fixture.componentInstance;
+      host.sheet.set(sheet);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      trigger = fixture.nativeElement.querySelector('button');
+    };
+
+    it('should present as a modal sheet at or below the configured breakpoint', async () => {
+      await configureSheet(true, true);
+
+      getPopover().open(trigger);
+      fixture.detectChanges();
+
+      expect(queryPanel()?.classList.contains('tls-popover--sheet')).toBe(true);
+      expect(queryPanel()?.getAttribute('aria-modal')).toBe('true');
+      expect(queryBackdrop()?.classList.contains('tls-dialog-backdrop')).toBe(true);
+      expect(overlayContainerElement.querySelector('.tls-popover__grabber')).toBeTruthy();
+    });
+
+    it('should stay anchored above the breakpoint', async () => {
+      await configureSheet(false, true);
+
+      getPopover().open(trigger);
+      fixture.detectChanges();
+
+      expect(queryPanel()?.classList.contains('tls-popover--sheet')).toBe(false);
+      expect(queryPanel()?.getAttribute('aria-modal')).toBe('false');
+      expect(overlayContainerElement.querySelector('.tls-popover__grabber')).toBeNull();
+    });
+
+    it('should stay anchored below the breakpoint unless it opts in', async () => {
+      await configureSheet(true, false);
+
+      getPopover().open(trigger);
+      fixture.detectChanges();
+
+      expect(queryPanel()?.classList.contains('tls-popover--sheet')).toBe(false);
+    });
+
+    it('should still dismiss a sheet on backdrop click', async () => {
+      await configureSheet(true, true);
+
+      getPopover().open(trigger);
+      fixture.detectChanges();
+
+      queryBackdrop()?.click();
+      fixture.detectChanges();
+
+      expect(getPopover().isOpen()).toBe(false);
+    });
   });
 });

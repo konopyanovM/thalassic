@@ -10,17 +10,43 @@ import {
   Injector,
   input,
   output,
+  Renderer2,
+  signal,
   TemplateRef,
   viewChild,
 } from '@angular/core';
-import { Point } from '@thalassic/core';
+import {
+  DEFAULT_PAN_CONFIG,
+  DRAG_DISMISS_POINTER_TYPES,
+  PAN_CONFIG,
+  PanDirective,
+  Point,
+  ViewportService,
+} from '@thalassic/core';
 import { createOverlayManager, overlayCloseCause } from '../../abstract/overlay';
+import { SheetDragDismissal } from '../../abstract/sheet-motion';
 import { overlayPosition } from '../../types';
 import { buildOverlayPositions } from '../../utils';
 import { POPOVER_CONFIG } from './popover.token';
 
 @Component({
   selector: 'tls-popover',
+  imports: [PanDirective],
+  providers: [
+    // The sheet's dismissal drag runs down the vertical axis only, from the
+    // pointers that drag panels shut anywhere else; whether the gesture is
+    // live at all is driven per open through the panel's `tlsPan` binding, so
+    // the config's own flag stays off.
+    {
+      provide: PAN_CONFIG,
+      useValue: {
+        ...DEFAULT_PAN_CONFIG,
+        axis: 'y',
+        enabled: false,
+        pointerTypes: DRAG_DISMISS_POINTER_TYPES,
+      },
+    },
+  ],
   host: {
     // Nothing renders in place — the panel lives in an overlay — so the host
     // leaves the flow rather than claiming a slot (and a flex/grid gap) as an
@@ -30,15 +56,27 @@ import { POPOVER_CONFIG } from './popover.token';
   template: `
     <ng-template #content>
       <div
+        #sheetPane
         class="tls-popover"
+        [class.tls-popover--sheet]="isSheet()"
+        [class.tls-popover--dragging]="sheetDismissal.motion.state() === 'dragging'"
+        [class.tls-popover--settling]="sheetDismissal.motion.state() === 'settling'"
         animate.enter="tls-popover--enter"
         animate.leave="tls-popover--leave"
         [id]="id"
         role="dialog"
-        aria-modal="false"
+        [attr.aria-modal]="isSheet()"
         tabindex="-1"
         [attr.aria-label]="ariaLabel() ?? null"
+        [tlsPan]="isSheet()"
+        (panStart)="sheetDismissal.onPanStart(sheetPane, $event)"
+        (panMove)="sheetDismissal.onPanMove($event)"
+        (panEnd)="sheetDismissal.onPanEnd($event)"
+        (panCancel)="sheetDismissal.onPanCancel()"
       >
+        @if (isSheet()) {
+          <div class="tls-popover__grabber" aria-hidden="true"></div>
+        }
         <ng-content></ng-content>
       </div>
     </ng-template>
@@ -52,6 +90,12 @@ export class Popover {
   private readonly _focusTrapFactory = inject(FocusTrapFactory);
   private readonly _document = inject(DOCUMENT);
   private readonly _injector = inject(Injector);
+  private readonly _renderer = inject(Renderer2);
+  /**
+   * Optional: only apps that call `provideViewport()` register it, and without
+   * it the `sheet` behaviour simply stays off.
+   */
+  private readonly _viewportService = inject(ViewportService, { optional: true });
 
   /** What held focus when the panel opened, handed focus back as it closes. */
   private _returnFocusTo: HTMLElement | null = null;
@@ -107,9 +151,39 @@ export class Popover {
    * fall off the page.
    */
   public readonly keepFocusOnPress = input(false, { transform: booleanAttribute });
+  /**
+   * Opens the panel as a bottom sheet on a small screen — at or below the configured
+   * `sheetBelow` breakpoint, and never where the config names none. For a panel of controls
+   * a person works through on a phone, such as filters; a small panel tied to the spot it
+   * opened from, such as a swatch picker beside a tile, stays beside it.
+   *
+   * A sheet is modal: it always takes a backdrop and blocks the page's scroll, whatever
+   * `backdrop` says, and it is dismissed by the backdrop, Escape, or a drag toward the
+   * bottom edge.
+   */
+  public readonly sheet = input(false, { transform: booleanAttribute });
 
   /** Emits after the panel closes, with what closed it. */
   public readonly closed = output<overlayCloseCause>();
+
+  /**
+   * Whether the current open presents as a bottom sheet. Captured per open —
+   * not derived live — so a viewport resize mid-open cannot restyle a pane the
+   * overlay has already placed the other way.
+   */
+  protected readonly isSheet = signal(false);
+
+  /**
+   * The sheet's dismissal drag: the finger's hold on the panel, its travel out
+   * past the bottom edge and the settle after release.
+   */
+  protected readonly sheetDismissal = new SheetDragDismissal({
+    property: '--tls-popover-drag',
+    backdrop: () => this._overlay.backdropElement,
+    close: () => this._overlay.close(),
+    renderer: this._renderer,
+    injector: this._injector,
+  });
 
   private readonly _positions = computed<ConnectedPosition[]>(() =>
     buildOverlayPositions(this.position(), this.offset()),
@@ -119,6 +193,9 @@ export class Popover {
   public open(trigger: MouseEvent | HTMLElement): void {
     const originElement: HTMLElement =
       trigger instanceof MouseEvent ? (trigger.currentTarget as HTMLElement) : trigger;
+    const isSheet = this.sheet() && this._prefersSheet();
+    this.isSheet.set(isSheet);
+    this.sheetDismissal.reset();
 
     this._overlay.open({
       content: this._templateRef(),
@@ -127,7 +204,7 @@ export class Popover {
       viewportMargin: this.viewportMargin(),
       shrinkToFit: this.shrinkToFit(),
       panelClass: this.panelClass(),
-      hasBackdrop: this.backdrop(),
+      ...(isSheet ? { presentation: 'sheet' as const } : { hasBackdrop: this.backdrop() }),
       insideElements: [originElement],
       keepFocusOnPanePress: this.keepFocusOnPress(),
       onClose: cause => {
@@ -152,6 +229,14 @@ export class Popover {
   }
 
   // Private methods
+  /** Whether the viewport sits at or below the configured sheet breakpoint. */
+  private _prefersSheet(): boolean {
+    const sheetBelow = this._config.sheetBelow;
+    if (!sheetBelow || !this._viewportService) return false;
+
+    return this._viewportService.isBelow(sheetBelow)();
+  }
+
   /**
    * Moves focus into the panel once it is drawn — to the control marked `cdkFocusInitial`,
    * or else the first one — and holds Tab within it. A panel with nothing to focus takes
