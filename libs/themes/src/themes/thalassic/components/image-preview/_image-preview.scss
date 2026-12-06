@@ -64,8 +64,14 @@
   --tls-image-preview-control-disabled: rgb(255 255 255 / 0.38);
   --tls-image-preview-control-inset: var(--spacing-3);
   --tls-image-preview-glyph-size: 20px;
-  // Gradient behind the toolbar and caption, so light photo edges cannot swallow them.
+  // Gradient behind the caption, so a light photo edge cannot swallow it.
   --tls-image-preview-fade: rgb(0 0 0 / 0.5);
+  // What each control and the counter stand on, so they read over any photo, a
+  // white one included: dark enough that the white glyphs and counter keep AA
+  // contrast with it over pure white, and blurred so the photo shows through as
+  // colour rather than detail.
+  --tls-image-preview-control-backing: rgb(0 0 0 / 0.55);
+  --tls-image-preview-control-backdrop: blur(12px);
 
   position: relative;
 
@@ -162,14 +168,17 @@
     inset-inline: 0;
     z-index: 1;
 
-    padding: var(--tls-image-preview-control-inset);
+    // Clear of the status bar and the screen's rounded corners on a device that
+    // lets the page run beneath them.
+    padding: calc(var(--tls-image-preview-control-inset) + env(safe-area-inset-top))
+      calc(var(--tls-image-preview-control-inset) + env(safe-area-inset-right))
+      var(--tls-image-preview-control-inset)
+      calc(var(--tls-image-preview-control-inset) + env(safe-area-inset-left));
 
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--spacing-4);
-
-    background: linear-gradient(to bottom, var(--tls-image-preview-fade), transparent);
 
     // Only the controls inside the toolbar are interactive; the strip itself
     // passes clicks through to the stage, which dismisses the viewer.
@@ -177,6 +186,13 @@
   }
 
   &__counter {
+    padding: var(--spacing-1) var(--spacing-3);
+
+    border-radius: var(--radius-full);
+
+    background-color: var(--tls-image-preview-control-backing);
+    backdrop-filter: var(--tls-image-preview-control-backdrop);
+
     font-size: var(--font-label-medium-size);
     font-variant-numeric: tabular-nums;
   }
@@ -201,11 +217,11 @@
     transform: translateY(-50%);
 
     &--previous {
-      inset-inline-start: var(--tls-image-preview-control-inset);
+      inset-inline-start: calc(var(--tls-image-preview-control-inset) + env(safe-area-inset-left));
     }
 
     &--next {
-      inset-inline-end: var(--tls-image-preview-control-inset);
+      inset-inline-end: calc(var(--tls-image-preview-control-inset) + env(safe-area-inset-right));
     }
   }
 
@@ -216,7 +232,8 @@
     z-index: 1;
 
     margin: 0;
-    padding: var(--spacing-6) var(--spacing-4) var(--spacing-4);
+    // Clear of the home indicator on a device that lets the page run beneath it.
+    padding: var(--spacing-6) var(--spacing-4) calc(var(--spacing-4) + env(safe-area-inset-bottom));
 
     background: linear-gradient(to top, var(--tls-image-preview-fade), transparent);
 
@@ -228,20 +245,25 @@
     pointer-events: none;
   }
 
-  // Controls are drawn on the scrim, not on a themed surface, so they must not
-  // inherit whatever default color an app configures for buttons. The text variant
-  // derives its rest, hover and active treatment from the one color property, so
-  // overriding it recolors all three; the disabled pair is overridden alongside it
-  // because its default container is a light surface tone that the scrim swallows.
+  // Controls are drawn over the photo, not on a themed surface, so they must not
+  // take the container and ink an app configures for tonal buttons: each stands
+  // on the dark backing instead, white on it, so a light photo cannot swallow
+  // it, with the tonal treatment's hover and press layered in that same white.
+  // An unavailable control keeps the backing and only dims its glyph, so it
+  // still reads as part of the row. The blur is the one thing no button variant
+  // draws.
   //
   // They are set on the inner control rather than the host because that is where
   // `.tls-button--<color>` lands; matching that selector's specificity is enough
   // only because `image-preview` is forwarded after `button` in
   // `components/index.scss` — keep that order.
   .tls-button {
-    --tls-button-color: var(--tls-image-preview-control-color);
-    --tls-button-disabled-color: transparent;
+    --tls-button-color-container: var(--tls-image-preview-control-backing);
+    --tls-button-on-color-container: var(--tls-image-preview-control-color);
+    --tls-button-disabled-color: var(--tls-image-preview-control-backing);
     --tls-button-disabled-on-color: var(--tls-image-preview-control-disabled);
+
+    backdrop-filter: var(--tls-image-preview-control-backdrop);
   }
 
   .tls-icon {

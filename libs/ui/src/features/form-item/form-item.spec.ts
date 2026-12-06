@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { form, FormField, required } from '@angular/forms/signals';
 import { Checkbox } from '../form/checkbox/checkbox';
 import { RadioButton } from '../form/radio-button/radio-button';
+import { FileInput } from '../form/file-input/file-input';
 import { Input } from '../form/input/input';
 import { FormItem } from './form-item';
 import { FormItemLabelAction } from './form-item-label-action.directive';
@@ -43,6 +44,18 @@ class LabelTemplateWithoutLabelHostComponent {}
 })
 class CounterHostComponent {
   text = signal('Alex');
+}
+
+@Component({
+  imports: [FileInput, FormItem],
+  template: `
+    <tls-form-item label="Screenshots" [maxLength]="5">
+      <tls-file-input [(value)]="files" multiple />
+    </tls-form-item>
+  `,
+})
+class ListCounterHostComponent {
+  files = signal<File[]>([new File(['a'], 'a.png'), new File(['b'], 'b.png')]);
 }
 
 @Component({
@@ -262,6 +275,15 @@ describe('FormItem', () => {
       const counter: HTMLElement = counterFixture.nativeElement.querySelector('.form-item-counter');
       expect(counter.textContent).toBe('11/10');
       expect(counter.classList).toContain('form-item-counter--over');
+    });
+
+    it('should count the items of a list value', async () => {
+      const counterFixture = TestBed.createComponent(ListCounterHostComponent);
+      counterFixture.detectChanges();
+      await counterFixture.whenStable();
+
+      const counter: HTMLElement = counterFixture.nativeElement.querySelector('.form-item-counter');
+      expect(counter.textContent).toBe('2/5');
     });
 
     it('should render no counter without a budget', () => {

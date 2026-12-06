@@ -41,7 +41,8 @@
     @if (config.zoomable) {
       <tls-button
         icon
-        variant="text"
+        variant="tonal"
+        rounded
         [ariaLabel]="config.labels.zoomOut"
         [disabled]="!canZoomOut()"
         (click)="zoomOut()"
@@ -51,7 +52,8 @@
 
       <tls-button
         icon
-        variant="text"
+        variant="tonal"
+        rounded
         [ariaLabel]="config.labels.resetZoom"
         [disabled]="!zoomed()"
         (click)="resetZoom()"
@@ -61,7 +63,8 @@
 
       <tls-button
         icon
-        variant="text"
+        variant="tonal"
+        rounded
         [ariaLabel]="config.labels.zoomIn"
         [disabled]="!canZoomIn()"
         (click)="zoomIn()"
@@ -71,7 +74,13 @@
     }
 
     @if (config.closeable) {
-      <tls-button icon variant="text" [ariaLabel]="config.labels.close" (click)="close()">
+      <tls-button
+        icon
+        variant="tonal"
+        rounded
+        [ariaLabel]="config.labels.close"
+        (click)="close()"
+      >
         <tls-icon name="close" aria-hidden="true" />
       </tls-button>
     }
@@ -82,7 +91,8 @@
   <tls-button
     class="tls-image-preview__navigation tls-image-preview__navigation--previous"
     icon
-    variant="text"
+    variant="tonal"
+    rounded
     [ariaLabel]="config.labels.previous"
     [disabled]="!canGoPrevious()"
     (click)="previous()"
@@ -93,7 +103,8 @@
   <tls-button
     class="tls-image-preview__navigation tls-image-preview__navigation--next"
     icon
-    variant="text"
+    variant="tonal"
+    rounded
     [ariaLabel]="config.labels.next"
     [disabled]="!canGoNext()"
     (click)="next()"

@@ -131,8 +131,9 @@ export class FormItem {
   /** Text beside the label of a question that may be skipped; see `FormItemConfig.optionalText`. */
   public optionalText = input<string | undefined>(this._config.optionalText);
   /**
-   * Character budget of the control's value. When set, a `current/max` counter is rendered on the
-   * footer's trailing edge, tracking the projected control's string value as it is typed.
+   * Budget of the control's value: characters for a text value, items for a list — the files of a
+   * file input. When set, a `current/max` counter is rendered on the footer's trailing edge,
+   * tracking the projected control's value as it changes.
    */
   public maxLength = input<number | undefined>(undefined);
   /**
@@ -233,21 +234,22 @@ export class FormItem {
   protected hasCounter = computed(() => this.maxLength() !== undefined);
 
   /**
-   * Length of the control's current value. Only a string value has a character count; any
-   * other control type under a counter reads as empty rather than failing.
+   * Length of the control's current value: the characters of a string, the items of a list. Any
+   * other value under a counter reads as empty rather than failing.
    */
-  protected characterCount = computed(() => {
+  protected valueLength = computed(() => {
     const control = this.control();
     if (!(control instanceof ValueFormControl)) return 0;
 
     const value: unknown = control.value();
-    return typeof value === 'string' ? value.length : 0;
+    if (typeof value === 'string' || Array.isArray(value)) return value.length;
+    return 0;
   });
 
   protected overLimit = computed(() => {
     const maxLength = this.maxLength();
     if (maxLength === undefined) return false;
-    return this.characterCount() > maxLength;
+    return this.valueLength() > maxLength;
   });
 
   protected errorMessages = computed(() => {
