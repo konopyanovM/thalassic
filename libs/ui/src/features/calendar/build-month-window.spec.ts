@@ -44,16 +44,21 @@ describe('buildMonthWindow', () => {
     });
   });
 
-  it('spans only the weeks holding the month when outside days are hidden', () => {
-    // Feb 2026 opens on a Sunday and has 28 days.
-    expect(buildMonthWindow(new Date(2026, 1, 10), 0, NO_PEEK_WEEKS, 'hide').weekCount).toBe(4);
-    expect(buildMonthWindow(new Date(2026, 1, 10), 1, NO_PEEK_WEEKS, 'hide').weekCount).toBe(5);
-    expect(buildMonthWindow(new Date(2026, 7, 10), 1, NO_PEEK_WEEKS, 'hide').weekCount).toBe(6);
+  it('starts a run at the week holding the 1st and spans the weeks asked for', () => {
+    expect(buildMonthWindow(new Date(2026, 11, 10), 1, NO_PEEK_WEEKS, 8)).toEqual({
+      start: new Date(2026, 10, 30),
+      weekCount: 8,
+    });
+    // Feb 2026 opens on a Sunday: with a Sunday week start the run begins on the 1st.
+    expect(buildMonthWindow(new Date(2026, 1, 10), 0, { before: 1, after: 1 }, 5)).toEqual({
+      start: new Date(2026, 1, 1),
+      weekCount: 5,
+    });
   });
 
-  it('ignores peek weeks when outside days are hidden', () => {
-    const window = buildMonthWindow(new Date(2026, 1, 10), 0, { before: 1, after: 1 }, 'hide');
-    expect(window.weekCount).toBe(4);
-    expect(window.start).toEqual(new Date(2026, 1, 1));
+  it('settles a run that is no whole count of weeks on one that is, never below one', () => {
+    expect(buildMonthWindow(new Date(2026, 11, 10), 1, NO_PEEK_WEEKS, 8.6).weekCount).toBe(8);
+    expect(buildMonthWindow(new Date(2026, 11, 10), 1, NO_PEEK_WEEKS, 0).weekCount).toBe(1);
+    expect(buildMonthWindow(new Date(2026, 11, 10), 1, NO_PEEK_WEEKS, Infinity).weekCount).toBe(1);
   });
 });

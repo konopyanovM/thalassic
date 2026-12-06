@@ -30,9 +30,14 @@
 }
 
 .tls-calendar-month-view {
+  // Height of the line a run of weeks reserves at the top of every day cell for the month's name
+  // its 1sts carry; none outside a run (see `--run`).
+  --tls-calendar-month-label-height: 0px;
+
   // Lane geometry shared by the cell height and the bar overlay. The day-number reservation
-  // clears the cell's top padding plus today's circle, so bars never overlap the number.
-  --tls-calendar-day-number-height: var(--spacing-8);
+  // clears the cell's top padding plus today's circle, so bars never overlap the number; in a
+  // run it clears the month label's line as well.
+  --tls-calendar-day-number-height: calc(var(--spacing-8) + var(--tls-calendar-month-label-height));
   --tls-calendar-bar-height: var(--spacing-6);
   --tls-calendar-bar-gap: var(--spacing-1);
   --tls-calendar-more-height: var(--spacing-5);
@@ -93,7 +98,7 @@
     // With no bars to make room for, a row only has to hold a number and its dots. The floor
     // doubles as the day cell's touch target.
     @include compact.compact {
-      grid-auto-rows: minmax(var(--spacing-11), 1fr);
+      grid-auto-rows: minmax(calc(var(--spacing-11) + var(--tls-calendar-month-label-height)), 1fr);
     }
 
     // Only the settle animates, on the spring the component writes for it; the drag itself is
@@ -136,7 +141,9 @@
 
     min-width: 0;
 
-    padding: var(--spacing-1) var(--spacing-2);
+    // The month label's line, where a run reserves one, sits above the cell's own top padding.
+    padding: calc(var(--spacing-1) + var(--tls-calendar-month-label-height)) var(--spacing-2)
+      var(--spacing-1);
 
     display: flex;
     flex-direction: column;
@@ -226,8 +233,11 @@
             $diameter: var(--tls-calendar-day-number-size, var(--spacing-6));
 
             inset: auto;
+            // A run's month label line sits above the block, which centres in the room below it,
+            // so the block sits half that line lower than the cell's middle.
             inset-block-start: calc(
-              50% - (#{$diameter} + var(--spacing-1) + var(--tls-calendar-marker-size)) / 2
+              50% + var(--tls-calendar-month-label-height) / 2 -
+                (#{$diameter} + var(--spacing-1) + var(--tls-calendar-marker-size)) / 2
             );
             inset-inline-start: calc(50% - #{$diameter} / 2);
             z-index: 1;
@@ -275,14 +285,6 @@
       }
     }
 
-    // A hidden outside day: it keeps its column in the week but draws no fill, number or
-    // marks, so the month reads as only its own days.
-    &--blank {
-      background-color: transparent;
-
-      cursor: default;
-    }
-
     // A day that cannot be picked: its number recedes to the ink every unavailable control
     // takes, and it answers neither the pointer nor a press. It stays in the keyboard's path,
     // so moving across it reads it out as unavailable rather than skipping it unexplained.
@@ -290,6 +292,10 @@
       color: var(--control-color-disabled);
 
       cursor: default;
+
+      .tls-calendar-month-view__month-label {
+        color: inherit;
+      }
     }
 
     // `--tls-calendar-day-ink` is the ink of a filled circle, read by its number
@@ -340,6 +346,35 @@
     @include compact.compact {
       align-self: center;
     }
+  }
+
+  // The month's name above the number of each month's 1st in a run of weeks, set in the line
+  // every cell of the run reserves at its top and a step quieter than the numbers below it. It
+  // stands over the cell's padding rather than in its flow, so the number holds the place its
+  // neighbours' numbers hold.
+  &__month-label {
+    position: absolute;
+    inset-block-start: var(--spacing-1);
+    inset-inline: var(--spacing-2);
+
+    font-size: var(--font-caption-size);
+    line-height: var(--tls-calendar-month-label-height);
+    text-align: end;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-on-surface-variant);
+
+    @include compact.compact {
+      inset-inline: var(--spacing-1);
+
+      text-align: center;
+    }
+  }
+
+  // The full date that names a day of a run of weeks to assistive technology.
+  &__date-label {
+    @include core.visually-hidden;
   }
 
   // Dots summarising a day's events, shown only where the bars are suppressed.
@@ -471,6 +506,14 @@
     }
   }
 
+  // A run of weeks: every day cell reserves one tight line at its top for the month's name, so a
+  // labelled 1st sets its number exactly where the other days of its row set theirs. The line
+  // raises every row's floor by its height, in both layouts, so it never takes room from the
+  // number, the bars or the dots.
+  &--run {
+    --tls-calendar-month-label-height: var(--font-caption-line-height);
+  }
+
   // Square cells take their height from the column width, so the row can no longer carry a
   // floor sized to the events it holds — a cell that overflows is clipped rather than growing.
   // Declared after the dense layout's own row sizing so the ratio wins where both apply, which
@@ -516,7 +559,10 @@
       );
 
       @include compact.compact {
-        grid-auto-rows: minmax(var(--spacing-11), 1fr);
+        grid-auto-rows: minmax(
+          calc(var(--spacing-11) + var(--tls-calendar-month-label-height)),
+          1fr
+        );
       }
     }
   }

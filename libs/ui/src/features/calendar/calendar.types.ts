@@ -29,13 +29,6 @@ export interface CalendarPeekWeeks {
   after: number;
 }
 
-/**
- * Whether a month grid draws the days of the neighbouring months that fill out its first and
- * last weeks. `'hide'` leaves those cells blank and trims the grid to the weeks holding the
- * month, so stacked months each draw only their own days.
- */
-export type calendarOutsideDays = 'show' | 'hide';
-
 /** A single entry rendered on the calendar. `end` defaults to `start` when omitted. */
 export interface CalendarEvent {
   id: string;
@@ -67,10 +60,13 @@ export interface CalendarRangeOptions {
   weekStartsOn: Day;
   /** Week rows a month grid shows beyond the month's own; none when omitted. */
   peekWeeks?: CalendarPeekWeeks;
-  /** Whether a month grid draws the neighbouring months' days; `'show'` when omitted. */
-  outsideDays?: calendarOutsideDays;
   /** The day a collapsed month grid is folded down to, or `null` while it is fully open. */
   collapsedTo?: Date | null;
+  /**
+   * Week rows a month grid draws as one run from the week holding the 1st, in place of the
+   * month's own window and its peek weeks; the month's own window when omitted or `null`.
+   */
+  weeks?: number | null;
 }
 
 /** Context object exposed to a consumer-provided event template slot. */

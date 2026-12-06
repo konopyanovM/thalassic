@@ -24,7 +24,7 @@
     <!-- Keyed by date so the rows two month windows share keep their DOM identity across a
          navigation scroll, travelling instead of being rebuilt, and the row a fold lands on
          stays the one it started from. -->
-    @for (week of weeks(); track week.days[0].date.getTime()) {
+    @for (week of renderedWeeks(); track week.days[0].date.getTime()) {
       <div ngGridRow #week class="tls-calendar-month-view__week">
         @for (cell of week.days; track cell.date.getTime()) {
           <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- ngGridCell manages role and roving tabindex -->
@@ -32,11 +32,9 @@
             ngGridCell
             tlsCalendarDayCell
             [cellDate]="cell.date"
-            [cellBlank]="cell.isBlank"
             class="tls-calendar-month-view__day"
             tlsRipple
             [class.tls-calendar-month-view__day--outside]="cell.isOutside"
-            [class.tls-calendar-month-view__day--blank]="cell.isBlank"
             [class.tls-calendar-month-view__day--today]="cell.isToday"
             [class.tls-calendar-month-view__day--selected]="cell.isSelected"
             [class.tls-calendar-month-view__day--disabled]="cell.isDisabled"
@@ -47,12 +45,27 @@
             (keydown.enter)="onDayPick(cell)"
             (keydown.space)="onDaySpace($event, cell)"
           >
-            @if (cell.isBlank) {
-              <!-- A hidden outside day keeps its place in the week and draws nothing. -->
-            } @else if (dayTemplate(); as template) {
+            @if (dayTemplate(); as template) {
               <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="cell.context" />
             } @else {
-              <span class="tls-calendar-month-view__day-number">{{ cell.dayNumber }}</span>
+              <!-- In a run of weeks the full date names the day to assistive technology in place
+                   of what is drawn of it; the markers' summary still follows the date. -->
+              @if (cell.dateLabel !== null) {
+                <span class="tls-calendar-month-view__date-label">{{ cell.dateLabel }}</span>
+              }
+
+              @if (cell.monthLabel !== null) {
+                <span class="tls-calendar-month-view__month-label" aria-hidden="true">
+                  {{ cell.monthLabel }}
+                </span>
+              }
+
+              <span
+                class="tls-calendar-month-view__day-number"
+                [attr.aria-hidden]="cell.dateLabel === null ? null : 'true'"
+              >
+                {{ cell.dayNumber }}
+              </span>
 
               <!-- Dots stand in for the event bars in the dense layout, which hides those instead. -->
               @if (cell.eventCount > 0) {

@@ -1,4 +1,4 @@
-import { Directive, inject, input, InputSignal, InputSignalWithTransform, booleanAttribute } from '@angular/core';
+import { Directive, inject, input, InputSignal } from '@angular/core';
 import { GridCell } from '@angular/aria/grid';
 
 /**
@@ -16,9 +16,4 @@ export class CalendarDayCell {
   // Inputs
   /** The day the cell draws. */
   public readonly cellDate: InputSignal<Date> = input.required<Date>();
-
-  /** Whether the cell is a placeholder that draws no day. */
-  public readonly cellBlank: InputSignalWithTransform<boolean, unknown> = input(false, {
-    transform: booleanAttribute,
-  });
 }

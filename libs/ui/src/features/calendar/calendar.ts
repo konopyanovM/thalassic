@@ -64,7 +64,6 @@ import {
   CalendarEvent,
   CalendarEventContext,
   CalendarHeaderContext,
-  calendarOutsideDays,
   calendarPageStep,
   CalendarPeekWeeks,
   CalendarRange,
@@ -165,23 +164,15 @@ export class Calendar {
     number | CalendarPeekWeeks
   > = input(NO_PEEK_WEEKS, { transform: resolvePeekWeeks });
   /**
-   * Whether the month grid draws the days of the neighbouring months around the month's own.
-   * Hidden, those cells are blank and inert, the grid spans only the weeks holding the month
-   * (peek weeks do not apply), and `rangeChange` reports the month proper. Months that hide
-   * their outside days differ in row count, and the days of the neighbouring months in their
-   * edge weeks are drawn blank, so there is no continuous run of rows to travel: a change of
-   * month swaps the grid in place without scrolling, and `swipeNavigation` has no effect.
-   */
-  public readonly outsideDays: InputSignal<calendarOutsideDays> =
-    input<calendarOutsideDays>('show');
-  /**
    * Collapses the month grid to the week row holding this day, below the weekday headings, and
-   * unfolds it back to the whole month once it returns to null — the default. The week keeps
-   * the month's cells, selection, marks and density, and draws all seven of its days whatever
-   * `outsideDays` says, so a week that straddles two months never reads as cut short. While
+   * unfolds it back to the whole month, or to the run of `weeks`, once it returns to null — the
+   * default. The week keeps
+   * the month's cells, selection, marks and density, and draws all seven of its days whichever
+   * month they belong to, so a week that straddles two months never reads as cut short. While
    * collapsed, `rangeChange` reports that week, `swipeNavigation` has no effect, and a change
-   * of `activeDate` swaps the grid in place. The week is the one holding the day, so keep
-   * `activeDate` in the day's month for the title to name it.
+   * of `activeDate` swaps the grid in place. The week is the one holding the day. Over a month,
+   * keep `activeDate` in the day's month for the title to name it; in a run, `activeDate`
+   * anchors the run and the built-in title names its month.
    *
    * The built-in header hides its previous, next and Today buttons while collapsed, since
    * `collapsedTo` is an input the calendar cannot move and paging `activeDate` alone would leave
@@ -193,6 +184,22 @@ export class Calendar {
    * while collapsed for a strip at its own height.
    */
   public readonly collapsedTo: InputSignal<Date | null> = input<Date | null>(null);
+  /**
+   * Draws the month grid as one continuous run of this many week rows, from the week holding
+   * the 1st of `activeDate`'s month, in place of the month's own six rows and its peek weeks —
+   * for a grid sized to the room it is given rather than to one month. The month that follows
+   * carries on in the same rows, so a week the two share is drawn once; no day is set back as
+   * outside the month, each month's 1st carries its month's short name above its number, and
+   * every day is named to assistive technology by its full date. A `dayTemplate` replaces both
+   * of those along with the rest of the cell's contents, so a template drawn in a run names its
+   * own days. A count that is no whole number of at least one week settles on one that is. Null —
+   * the default — draws the month's own window.
+   *
+   * While set, `rangeChange` reports the run, `swipeNavigation` has no effect, and a change of
+   * `activeDate` swaps the run in place. `collapsedTo` folds the run down to the row holding its
+   * day, and back out to the run. With `fitHeight` on, the rows share the host's height.
+   */
+  public readonly weeks: InputSignal<number | null> = input<number | null>(null);
   /** Accessible name forwarded to the active view's grid. */
   public readonly ariaLabel = input<string | undefined>(undefined);
   /**
@@ -356,8 +363,8 @@ export class Calendar {
       activeDate: this.activeDate(),
       weekStartsOn: this.resolvedWeekStartsOn(),
       peekWeeks: this.peekWeeks(),
-      outsideDays: this.outsideDays(),
       collapsedTo: this.collapsedTo(),
+      weeks: this.weeks(),
     }),
   );
 
@@ -401,7 +408,8 @@ export class Calendar {
 
   /**
    * Returns keyboard focus to the cell of `date` in the month view, so a panel opened from a day
-   * can hand focus back to it. Does nothing in any other view or for a day the grid does not draw.
+   * can hand focus back to it. For a day the grid does not draw, focus goes to the grid's current
+   * cell instead. Does nothing in any other view.
    */
   public focusDate(date: Date): void {
     const monthView = this._monthView();

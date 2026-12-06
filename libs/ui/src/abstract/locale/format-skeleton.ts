@@ -4,6 +4,15 @@ import { Locale } from 'date-fns';
 const intlLocale = (locale: Locale | undefined): string => (locale ? locale.code : 'en-US');
 
 /**
+ * A formatter for the parts of a date named in `options` — a CLDR skeleton — in the order and
+ * form `locale` writes them, for formatting many dates without building one per date.
+ */
+export const skeletonFormat = (
+  options: Intl.DateTimeFormatOptions,
+  locale: Locale | undefined,
+): Intl.DateTimeFormat => new Intl.DateTimeFormat(intlLocale(locale), options);
+
+/**
  * Formats the parts of a date named in `options` — a CLDR skeleton — in the order and form
  * `locale` writes them, which a fixed `date-fns` pattern cannot do: `{ month: 'short', day:
  * 'numeric' }` reads `Nov 21` in English, `21 нояб.` in Russian.
@@ -12,7 +21,7 @@ export const formatSkeleton = (
   date: Date,
   options: Intl.DateTimeFormatOptions,
   locale: Locale | undefined,
-): string => new Intl.DateTimeFormat(intlLocale(locale), options).format(date);
+): string => skeletonFormat(options, locale).format(date);
 
 /**
  * Formats a span of dates as `locale` writes one, naming once what both ends share: a week
@@ -24,4 +33,4 @@ export const formatSkeletonRange = (
   end: Date,
   options: Intl.DateTimeFormatOptions,
   locale: Locale | undefined,
-): string => new Intl.DateTimeFormat(intlLocale(locale), options).formatRange(start, end);
+): string => skeletonFormat(options, locale).formatRange(start, end);

@@ -501,72 +501,6 @@ describe('Calendar', () => {
   });
 });
 
-describe('Calendar outside days', () => {
-  let component: Calendar;
-  let fixture: ComponentFixture<Calendar>;
-
-  const queryDayCells = () =>
-    (fixture.nativeElement as HTMLElement).querySelectorAll('.tls-calendar-month-view__day');
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [Calendar] }).compileComponents();
-    fixture = TestBed.createComponent(Calendar);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('activeDate', new Date(2026, 6, 20));
-    await fixture.whenStable();
-  });
-
-  it('draws blank, inert cells for the neighbouring months when outside days are hidden', async () => {
-    fixture.componentRef.setInput('activeDate', new Date(2026, 11, 10));
-    fixture.componentRef.setInput('weekStartsOn', 1);
-    fixture.componentRef.setInput('outsideDays', 'hide');
-    fixture.componentRef.setInput('events', [
-      { id: 'jan', title: 'Push A', start: new Date(2027, 0, 2) },
-    ]);
-    await fixture.whenStable();
-
-    const cells = Array.from(queryDayCells());
-    expect(cells.length).toBe(5 * DAYS_PER_WEEK);
-    const blanks = cells.filter(cell =>
-      cell.classList.contains('tls-calendar-month-view__day--blank'),
-    );
-    expect(blanks.length).toBe(4);
-    for (const blank of blanks) {
-      expect((blank.textContent ?? '').trim()).toBe('');
-      expect(blank.getAttribute('aria-disabled')).toBe('true');
-    }
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.tls-calendar-month-view__bar'),
-    ).toBeNull();
-  });
-
-  it('marks no blank cell as selected or today', async () => {
-    fixture.componentRef.setInput('activeDate', new Date(2026, 11, 10));
-    fixture.componentRef.setInput('weekStartsOn', 1);
-    fixture.componentRef.setInput('outsideDays', 'hide');
-    fixture.componentRef.setInput('selectedDate', new Date(2027, 0, 1));
-    await fixture.whenStable();
-
-    const blanks = Array.from(queryDayCells()).filter(cell =>
-      cell.classList.contains('tls-calendar-month-view__day--blank'),
-    );
-    expect(blanks.length).toBe(4);
-    for (const blank of blanks) {
-      expect(blank.getAttribute('aria-selected')).not.toBe('true');
-      expect(blank.classList).not.toContain('tls-calendar-month-view__day--selected');
-      expect(blank.classList).not.toContain('tls-calendar-month-view__day--today');
-    }
-  });
-
-  it('reports the month proper as its range when outside days are hidden', async () => {
-    const ranges: CalendarRange[] = [];
-    component.rangeChange.subscribe(range => ranges.push(range));
-    fixture.componentRef.setInput('outsideDays', 'hide');
-    await fixture.whenStable();
-    expect(ranges.at(-1)).toEqual({ start: new Date(2026, 6, 1), end: new Date(2026, 7, 1) });
-  });
-});
-
 describe('Calendar collapsed to a week', () => {
   let component: Calendar;
   let fixture: ComponentFixture<Calendar>;
@@ -606,12 +540,14 @@ describe('Calendar collapsed to a week', () => {
     it('draws only the week holding the collapse date, all seven days of it', async () => {
       fixture.componentRef.setInput('activeDate', new Date(2026, 11, 1));
       fixture.componentRef.setInput('weekStartsOn', 1);
-      fixture.componentRef.setInput('outsideDays', 'hide');
       fixture.componentRef.setInput('collapsedTo', new Date(2026, 11, 2));
       await fixture.whenStable();
 
-      const numbers = Array.from(queryDayCells()).map(cell => cell.textContent.trim().split(/\s/)[0]);
-      expect(numbers).toEqual(['30', '1', '2', '3', '4', '5', '6']); // 30 Nov shown, not blank
+      const numbers = Array.from(queryDayCells()).map(
+        cell => cell.textContent.trim().split(/\s/)[0],
+      );
+      // 30 Nov, a day of the previous month, is drawn.
+      expect(numbers).toEqual(['30', '1', '2', '3', '4', '5', '6']);
     });
 
     it('reports the week as its range while collapsed', async () => {
@@ -628,7 +564,6 @@ describe('Calendar collapsed to a week', () => {
     it('unfolds back to the whole month when the collapse date clears', async () => {
       fixture.componentRef.setInput('activeDate', new Date(2026, 11, 1));
       fixture.componentRef.setInput('weekStartsOn', 1);
-      fixture.componentRef.setInput('outsideDays', 'hide');
       fixture.componentRef.setInput('collapsedTo', new Date(2026, 11, 2));
       await fixture.whenStable();
       expect(queryDayCells().length).toBe(DAYS_PER_WEEK);
@@ -636,7 +571,7 @@ describe('Calendar collapsed to a week', () => {
       fixture.componentRef.setInput('collapsedTo', null);
       await fixture.whenStable();
 
-      expect(queryDayCells().length).toBe(5 * DAYS_PER_WEEK);
+      expect(queryDayCells().length).toBe(MONTH_GRID_ROWS * DAYS_PER_WEEK);
     });
 
     it('hides the built-in paging controls while collapsed, keeping the title', async () => {
@@ -976,6 +911,307 @@ describe('Calendar collapsed to a week', () => {
   });
 });
 
+describe('Calendar run of weeks', () => {
+  /** Monday-start December 2026 opens on Tue the 1st, so its run starts on Mon 30 Nov. */
+  const RUN_START = new Date(2026, 10, 30);
+
+  let component: Calendar;
+  let fixture: ComponentFixture<Calendar>;
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const queryDayCells = () =>
+    Array.from(element().querySelectorAll<HTMLElement>('.tls-calendar-month-view__day'));
+  const queryWeekRows = () => element().querySelectorAll('.tls-calendar-month-view__week');
+  const queryGrid = () => element().querySelector('.tls-calendar-month-view__grid') as HTMLElement;
+  const queryMonthView = () => element().querySelector('.tls-calendar-month-view') as HTMLElement;
+  const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  /** The day number a cell shows. */
+  const dayNumber = (cell: Element) =>
+    (cell.querySelector('.tls-calendar-month-view__day-number')?.textContent ?? '').trim();
+  /** The cell drawing `date`, counted from the first day of the run. */
+  const queryCellOf = (date: Date) =>
+    queryDayCells()[Math.round((date.getTime() - RUN_START.getTime()) / 86_400_000)];
+  /** The month a cell names beside its number, or null where it names none. */
+  const monthLabel = (cell: Element) => {
+    const labels = Array.from(cell.querySelectorAll('.tls-calendar-month-view__month-label'));
+    if (labels.length === 0) return null;
+
+    return labels
+      .map(label => label.textContent)
+      .join('')
+      .trim();
+  };
+  /** What a cell says to assistive technology: its text, less whatever is hidden from it. */
+  const accessibleText = (cell: Element) => {
+    const copy = cell.cloneNode(true) as Element;
+    copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
+    return (copy.textContent ?? '').replace(/\s+/gu, ' ').trim();
+  };
+  /** The row whose first day shows `weekStart`. */
+  const queryRowOf = (weekStart: number) =>
+    Array.from(queryWeekRows()).find(row => {
+      const first = row.querySelector('.tls-calendar-month-view__day');
+      return first !== null && dayNumber(first) === `${weekStart}`;
+    });
+
+  const createCalendar = async (providers: (Provider | EnvironmentProviders)[] = []) => {
+    await TestBed.configureTestingModule({ imports: [Calendar], providers }).compileComponents();
+    fixture = TestBed.createComponent(Calendar);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('activeDate', new Date(2026, 11, 10));
+    fixture.componentRef.setInput('weekStartsOn', 1);
+    fixture.componentRef.setInput('weeks', 8);
+    await fixture.whenStable();
+  };
+
+  describe('at rest', () => {
+    beforeEach(() => createCalendar());
+
+    it('draws the run of weeks asked for', () => {
+      const cells = queryDayCells();
+      expect(cells.length).toBe(8 * DAYS_PER_WEEK);
+      expect(dayNumber(cells[0])).toBe('30');
+      expect(dayNumber(cells[cells.length - 1])).toBe('24');
+      // Every cell of a run reserves the month label's line, so the host says it draws a run.
+      expect(queryMonthView().classList).toContain('tls-calendar-month-view--run');
+    });
+
+    it('keeps the number of a labelled 1st where its neighbours keep theirs', () => {
+      for (const date of [new Date(2026, 10, 30), new Date(2026, 11, 1), new Date(2026, 11, 2)]) {
+        const number = queryCellOf(date).querySelector(
+          ':scope > .tls-calendar-month-view__day-number',
+        );
+        expect(number?.textContent?.trim()).toBe(`${date.getDate()}`);
+      }
+    });
+
+    it('draws no day as outside its month in a run', () => {
+      expect(element().querySelector('.tls-calendar-month-view__day--outside')).toBeNull();
+    });
+
+    it("labels each month's 1st with its short name", () => {
+      expect(monthLabel(queryCellOf(new Date(2026, 11, 1)))).toBe('Dec');
+      expect(monthLabel(queryCellOf(new Date(2027, 0, 1)))).toBe('Jan');
+      expect(monthLabel(queryCellOf(new Date(2026, 10, 30)))).toBeNull();
+      expect(monthLabel(queryCellOf(new Date(2027, 0, 2)))).toBeNull();
+    });
+
+    it('labels a run of more than two months on every 1st', async () => {
+      fixture.componentRef.setInput('weeks', 12);
+      await fixture.whenStable();
+
+      const labelled = queryDayCells()
+        .map((cell, index) => ({ cell, index }))
+        .filter(({ cell }) => monthLabel(cell) !== null)
+        .map(({ index }) => new Date(2026, 10, 30 + index));
+      expect(labelled).toEqual([new Date(2026, 11, 1), new Date(2027, 0, 1), new Date(2027, 1, 1)]);
+    });
+
+    it('names every day by its full date in a run', () => {
+      expect(accessibleText(queryCellOf(new Date(2027, 0, 4)))).toBe('Monday, January 4');
+    });
+
+    it("names a labelled 1st by its full date, followed by its markers' summary", async () => {
+      fixture.componentRef.setInput('events', [
+        { id: 'new-year', title: 'Run', start: new Date(2027, 0, 1) },
+      ]);
+      await fixture.whenStable();
+
+      expect(accessibleText(queryCellOf(new Date(2027, 0, 1)))).toBe('Friday, January 1 1 event');
+    });
+
+    it('reports the run as its range', async () => {
+      const ranges: CalendarRange[] = [];
+      component.rangeChange.subscribe(range => ranges.push(range));
+      fixture.componentRef.setInput('weeks', 7);
+      await fixture.whenStable();
+      fixture.componentRef.setInput('weeks', 8);
+      await fixture.whenStable();
+
+      expect(ranges.at(-1)).toEqual({ start: new Date(2026, 10, 30), end: new Date(2027, 0, 25) });
+    });
+
+    it('takes no paging drag in a run', async () => {
+      const pan = fixture.debugElement
+        .query(By.directive(CalendarMonthView))
+        .injector.get(PanDirective);
+      fixture.componentRef.setInput('weeks', null);
+      fixture.componentRef.setInput('swipeNavigation', true);
+      await fixture.whenStable();
+      expect(pan.tlsPan()).toBe(true);
+
+      fixture.componentRef.setInput('weeks', 8);
+      await fixture.whenStable();
+
+      expect(pan.tlsPan()).toBe(false);
+    });
+  });
+
+  it("names the month in the locale's own short form", async () => {
+    await createCalendar([
+      { provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } },
+    ]);
+
+    const cell = queryCellOf(new Date(2027, 0, 1));
+    expect(monthLabel(cell)).toBe('янв.');
+    expect(dayNumber(cell)).toBe('1');
+  });
+
+  it("names May with the locale's standalone short form", async () => {
+    await createCalendar([
+      { provide: LOCALE_CONFIG, useValue: { dateFns: ru, hourCycle: 'locale' } },
+    ]);
+    fixture.componentRef.setInput('activeDate', new Date(2027, 3, 10));
+    await fixture.whenStable();
+
+    const labels = queryDayCells()
+      .map(cell => monthLabel(cell))
+      .filter(label => label !== null);
+    expect(labels).toContain('май');
+    expect(labels).not.toContain('мая');
+  });
+
+  describe('laid out', () => {
+    /** Height every laid-out element reports; jsdom lays nothing out. */
+    const LAID_OUT_HEIGHT = 480;
+
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        top: 0,
+        bottom: LAID_OUT_HEIGHT,
+        height: LAID_OUT_HEIGHT,
+        left: 0,
+        right: 700,
+        width: 700,
+      } as DOMRect);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('swaps the run in place when the month changes', async () => {
+      await createCalendar();
+      const classes = new Set<string>();
+      const observer = new MutationObserver(() =>
+        queryGrid().classList.forEach(name => classes.add(name)),
+      );
+      observer.observe(element(), { attributes: true, subtree: true, attributeFilter: ['class'] });
+
+      fixture.componentRef.setInput('activeDate', new Date(2027, 0, 10));
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+      observer.disconnect();
+
+      expect(classes.has('tls-calendar-month-view__grid--dragging')).toBe(false);
+      expect(classes.has('tls-calendar-month-view__grid--settling')).toBe(false);
+      expect(dayNumber(queryDayCells()[0])).toBe('28');
+    });
+
+    /** Runs `change`, then lets the grid settle, reporting every scroll class the grid wore. */
+    const scrollClassesDuring = async (change: () => void): Promise<Set<string>> => {
+      const classes = new Set<string>();
+      const observer = new MutationObserver(() =>
+        queryGrid().classList.forEach(name => {
+          if (name.endsWith('--dragging') || name.endsWith('--settling')) classes.add(name);
+        }),
+      );
+      observer.observe(element(), { attributes: true, subtree: true, attributeFilter: ['class'] });
+      change();
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+      observer.disconnect();
+
+      return classes;
+    };
+
+    it('re-anchors on close when activeDate moves as collapsedTo clears', async () => {
+      await createCalendar();
+      fixture.componentRef.setInput('collapsedTo', new Date(2026, 11, 31));
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+
+      const classes = await scrollClassesDuring(() => {
+        fixture.componentRef.setInput('activeDate', new Date(2027, 0, 10));
+        fixture.componentRef.setInput('collapsedTo', null);
+      });
+
+      expect(classes.size).toBe(0);
+      expect(queryWeekRows().length).toBe(8);
+      expect(dayNumber(queryDayCells()[0])).toBe('28');
+    });
+
+    it("lands on the date's week when the run and the collapse arrive together", async () => {
+      await createCalendar();
+      fixture.componentRef.setInput('weeks', null);
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+
+      const classes = await scrollClassesDuring(() => {
+        fixture.componentRef.setInput('weeks', 8);
+        fixture.componentRef.setInput('collapsedTo', new Date(2026, 11, 31));
+      });
+
+      expect(classes.size).toBe(0);
+      expect(queryWeekRows().length).toBe(1);
+      expect(queryDayCells().length).toBe(DAYS_PER_WEEK);
+      expect(dayNumber(queryDayCells()[0])).toBe('28');
+    });
+
+    it('draws a collapse date outside the run while activeDate stays', async () => {
+      await createCalendar();
+      fixture.componentRef.setInput('collapsedTo', new Date(2026, 11, 31));
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+
+      fixture.componentRef.setInput('collapsedTo', new Date(2027, 1, 3));
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+
+      expect(queryWeekRows().length).toBe(1);
+      expect(queryDayCells().length).toBe(DAYS_PER_WEEK);
+      expect(dayNumber(queryDayCells()[0])).toBe('1');
+      expect(accessibleText(queryDayCells()[2])).toBe('Wednesday, February 3');
+    });
+
+    it('folds a run to the week of the collapse date in place', async () => {
+      await createCalendar();
+      const row = queryRowOf(28);
+      expect(row).toBeDefined();
+
+      fixture.componentRef.setInput('collapsedTo', new Date(2026, 11, 31));
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+
+      expect(queryWeekRows().length).toBe(1);
+      expect(queryWeekRows()[0]).toBe(row);
+      expect(queryDayCells().length).toBe(DAYS_PER_WEEK);
+    });
+
+    it('unfolds a collapsed run back to the whole run', async () => {
+      await createCalendar();
+      fixture.componentRef.setInput('collapsedTo', new Date(2026, 11, 31));
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+
+      fixture.componentRef.setInput('collapsedTo', null);
+      await fixture.whenStable();
+      await nextFrame();
+      await fixture.whenStable();
+
+      expect(queryWeekRows().length).toBe(8);
+    });
+  });
+});
+
 describe('Calendar week start', () => {
   const createCalendar = (providers: (Provider | EnvironmentProviders)[]) => {
     TestBed.configureTestingModule({ imports: [Calendar], providers });
@@ -1170,33 +1406,6 @@ describe('Calendar paging drag', () => {
     expect(isMoving()).toBe(true);
   });
 
-  it('swaps the grid in place on a navigation when outside days are hidden', async () => {
-    fixture.componentRef.setInput('outsideDays', 'hide');
-    await fixture.whenStable();
-
-    component.next();
-    await fixture.whenStable();
-
-    expect(queryTitle()).toBe('August 2026');
-    // August 2026 with a Sunday start spans six rows, July's five: no union of the two renders.
-    expect(queryWeekCount()).toBe(6);
-    expect(isMoving()).toBe(false);
-  });
-
-  it('takes no paging drag when outside days are hidden', async () => {
-    fixture.componentRef.setInput('outsideDays', 'hide');
-    await fixture.whenStable();
-    const rows = queryWeekCount();
-
-    press();
-    move(-60, 200);
-
-    expect(queryWeekCount()).toBe(rows);
-    expect(isMoving()).toBe(false);
-    await release(-120, 400);
-    expect(queryTitle()).toBe('July 2026');
-  });
-
   it('goes back to rest for a drag that falls short', async () => {
     await drag(-60);
 
@@ -1317,25 +1526,14 @@ describe('Calendar paging drag', () => {
       expect(document.activeElement?.getAttribute('tabindex')).toBe('0');
     });
 
-    it('leaves focus alone for a day the grid does not draw', async () => {
-      const before = document.activeElement;
-
+    it("focuses the grid's current cell for a day the grid does not draw", async () => {
       component.focusDate(new Date(2027, 0, 1));
       await fixture.whenStable();
 
-      expect(document.activeElement).toBe(before);
-    });
-
-    it('leaves focus alone for a blank cell of a hidden outside day', async () => {
-      fixture.componentRef.setInput('outsideDays', 'hide');
-      await fixture.whenStable();
-      const before = document.activeElement;
-
-      // 2026-07-01 is a Wednesday; 2026-06-29 is a hidden outside day in the first week.
-      component.focusDate(new Date(2026, 5, 29));
-      await fixture.whenStable();
-
-      expect(document.activeElement).toBe(before);
+      const focused = document.activeElement as HTMLElement;
+      expect(focused).not.toBe(document.body);
+      expect(focused.classList).toContain('tls-calendar-month-view__day');
+      expect(focused.getAttribute('tabindex')).toBe('0');
     });
 
     it('does nothing in a view other than month', async () => {
@@ -1372,14 +1570,19 @@ describe('CalendarMonthView.focusDate', () => {
     (fixture.nativeElement as HTMLElement).remove();
   });
 
-  it('leaves focus alone for a day only the next, unrendered grid holds', async () => {
-    const before = document.activeElement;
+  it("falls back to the grid's current cell, never another day picked by date, for a day only the next grid holds", async () => {
     // The anchor has moved but the grid still shows July, so no rendered cell draws Aug 20.
     fixture.componentRef.setInput('activeDate', new Date(2026, 7, 20));
 
     component.focusDate(new Date(2026, 7, 20));
 
-    expect(document.activeElement).toBe(before);
+    // Focus lands on the cell the roving tab stop already pointed at, not on a July 20 or an
+    // Aug 1 chosen by matching the requested day's number.
+    const focused = document.activeElement as HTMLElement;
+    expect(focused).not.toBe(document.body);
+    expect(focused.classList).toContain('tls-calendar-month-view__day');
+    expect(focused.getAttribute('tabindex')).toBe('0');
+    expect(fixture.nativeElement.querySelectorAll('[tabindex="0"].tls-calendar-month-view__day').length).toBe(1);
     await fixture.whenStable();
   });
 
@@ -1392,5 +1595,54 @@ describe('CalendarMonthView.focusDate', () => {
 
     expect(document.activeElement?.textContent?.trim()).toMatch(/^1\b/);
     await fixture.whenStable();
+  });
+});
+
+describe('CalendarMonthView paging guard', () => {
+  let fixture: ComponentFixture<CalendarMonthView>;
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const createPointerEvent = (type: string, y: number, timeStamp: number): PointerEvent => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 100, clientY: y });
+    Object.defineProperties(event, {
+      pointerId: { value: 1 },
+      pointerType: { value: 'touch' },
+      isPrimary: { value: true },
+      timeStamp: { value: timeStamp },
+    });
+
+    return event as unknown as PointerEvent;
+  };
+
+  beforeEach(async () => {
+    Element.prototype.setPointerCapture = () => undefined;
+    Element.prototype.releasePointerCapture = () => undefined;
+    Element.prototype.hasPointerCapture = () => true;
+
+    await TestBed.configureTestingModule({ imports: [CalendarMonthView] }).compileComponents();
+    fixture = TestBed.createComponent(CalendarMonthView);
+    fixture.componentRef.setInput('activeDate', new Date(2026, 11, 10));
+    fixture.componentRef.setInput('events', []);
+    fixture.componentRef.setInput('weekStartsOn', 1);
+    fixture.componentRef.setInput('weekDays', ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
+    fixture.componentRef.setInput('maxEventsPerDay', 3);
+    fixture.componentRef.setInput('paging', true);
+    fixture.componentRef.setInput('weeks', 8);
+    await fixture.whenStable();
+    (element().querySelector('.tls-calendar-month-view__grid') as HTMLElement).getBoundingClientRect =
+      () => ({ top: 0, bottom: 640, height: 640, left: 0, right: 700, width: 700 }) as DOMRect;
+  });
+
+  it('takes no paging drag over a run of weeks', async () => {
+    const day = element().querySelector('.tls-calendar-month-view__day') as HTMLElement;
+    day.dispatchEvent(createPointerEvent('pointerdown', 300, 0));
+    document.dispatchEvent(createPointerEvent('pointermove', 280, 100));
+    document.dispatchEvent(createPointerEvent('pointermove', 240, 200));
+    await fixture.whenStable();
+
+    const grid = element().querySelector('.tls-calendar-month-view__grid') as HTMLElement;
+    expect(grid.classList).not.toContain('tls-calendar-month-view__grid--dragging');
+    expect(element().querySelectorAll('.tls-calendar-month-view__week').length).toBe(8);
+    document.dispatchEvent(createPointerEvent('pointerup', 240, 300));
   });
 });

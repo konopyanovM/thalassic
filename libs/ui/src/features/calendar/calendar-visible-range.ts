@@ -1,4 +1,4 @@
-import { addDays, addMonths, endOfMonth, endOfWeek, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, endOfMonth, endOfWeek, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 import { buildMonthWindow } from './build-month-window';
 import { DAYS_PER_WEEK, NO_PEEK_WEEKS } from './calendar.constants';
 import { CalendarRange, CalendarRangeOptions } from './calendar.types';
@@ -6,17 +6,17 @@ import { CalendarRange, CalendarRangeOptions } from './calendar.types';
 /**
  * The half-open span `[start, end)` of days a calendar covers, so a page can fetch what several
  * calendars show without waiting for each to report it. A month grid covers every day it draws:
- * its weeks and peek weeks, or only the month itself while outside days are hidden. Collapsed to
- * one week, it covers that week alone, all seven of its days.
+ * its weeks and peek weeks, or the run of `weeks` from the week holding the 1st. Collapsed to one
+ * week, it covers that week alone, all seven of its days.
  *
  * @example
  * const base = { view: 'month', activeDate: new Date(2026, 6, 20), weekStartsOn: 1 } as const;
  * calendarVisibleRange(base);
  * // { start: 29 Jun 2026, end: 10 Aug 2026 } — the six weeks the grid draws
- * calendarVisibleRange({ ...base, outsideDays: 'hide' });
- * // { start: 1 Jul 2026, end: 1 Aug 2026 } — the month alone
- * calendarVisibleRange({ ...base, outsideDays: 'hide', collapsedTo: new Date(2026, 6, 1) });
+ * calendarVisibleRange({ ...base, collapsedTo: new Date(2026, 6, 1) });
  * // { start: 29 Jun 2026, end: 6 Jul 2026 } — the week holding the 1st, June's days included
+ * calendarVisibleRange({ ...base, weeks: 8 });
+ * // { start: 29 Jun 2026, end: 24 Aug 2026 } — eight weeks from the week holding the 1st
  */
 export function calendarVisibleRange(options: CalendarRangeOptions): CalendarRange {
   const {
@@ -24,8 +24,8 @@ export function calendarVisibleRange(options: CalendarRangeOptions): CalendarRan
     activeDate,
     weekStartsOn,
     peekWeeks = NO_PEEK_WEEKS,
-    outsideDays = 'show',
     collapsedTo = null,
+    weeks = null,
   } = options;
 
   switch (view) {
@@ -51,14 +51,9 @@ export function calendarVisibleRange(options: CalendarRangeOptions): CalendarRan
         return { start, end: addDays(start, DAYS_PER_WEEK) };
       }
 
-      // Hidden outside days leave the month proper: the days of its neighbours are not drawn.
-      if (outsideDays === 'hide') {
-        const start = startOfMonth(activeDate);
-        return { start, end: addMonths(start, 1) };
-      }
-
-      // The month grid's whole window, peek weeks included, so every day it draws is covered.
-      const { start, weekCount } = buildMonthWindow(activeDate, weekStartsOn, peekWeeks);
+      // The month grid's whole window, peek weeks or a run of weeks included, so every day it
+      // draws is covered.
+      const { start, weekCount } = buildMonthWindow(activeDate, weekStartsOn, peekWeeks, weeks);
       return { start, end: addDays(start, weekCount * DAYS_PER_WEEK) };
     }
   }

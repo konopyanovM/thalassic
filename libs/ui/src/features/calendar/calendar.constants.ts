@@ -3,10 +3,7 @@ import { CalendarPeekWeeks, calendarView } from './calendar.types';
 /** Days in a calendar week. */
 export const DAYS_PER_WEEK = 7;
 
-/**
- * Week rows a month's own window spans while its outside days are shown, fixed so the grid's
- * height never reflows between months. A month that hides them spans only the weeks it needs.
- */
+/** Week rows a month's own window spans, fixed so the grid's height never reflows between months. */
 export const MONTH_GRID_ROWS = 6;
 
 /** A month grid drawn as its own rows alone, with no week beyond them on either edge. */
@@ -76,6 +73,23 @@ export const EVENT_TIME_FORMAT_24 = 'HH:mm';
 
 /** `date-fns` format token for an agenda day's weekday standing alone, e.g. "Wednesday". */
 export const AGENDA_WEEKDAY_FORMAT = 'cccc';
+
+/**
+ * The month's name each month's 1st carries above its number in a run of weeks, e.g. "Jan" or
+ * Russian `янв.`. Named on its own rather than within a date, so languages that decline month
+ * names use the form that stands alone: Russian `май`, not the `мая` of `1 мая`.
+ */
+export const MONTH_START_LABEL_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short' };
+
+/**
+ * Parts of a day's full date, which names every day of a run of weeks to assistive technology,
+ * e.g. "Monday, January 4" or Russian `понедельник, 4 января`.
+ */
+export const DAY_NAME_OPTIONS: Intl.DateTimeFormatOptions = {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+};
 
 /** Parts of an agenda day's date, ordered by the locale, e.g. "Jul 22" or Russian `22 июл.`. */
 export const AGENDA_DATE_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };

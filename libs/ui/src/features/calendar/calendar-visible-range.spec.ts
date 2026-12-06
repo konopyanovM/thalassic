@@ -10,17 +10,6 @@ describe('calendarVisibleRange', () => {
     });
   });
 
-  it('spans only the month itself while outside days are hidden', () => {
-    expect(
-      calendarVisibleRange({
-        view: 'month',
-        activeDate: ACTIVE_DATE,
-        weekStartsOn: 1,
-        outsideDays: 'hide',
-      }),
-    ).toEqual({ start: new Date(2026, 6, 1), end: new Date(2026, 7, 1) });
-  });
-
   it('widens the month grid by a week per peek edge', () => {
     expect(
       calendarVisibleRange({
@@ -38,6 +27,29 @@ describe('calendarVisibleRange', () => {
         view: 'month',
         activeDate: new Date(2026, 11, 1),
         weekStartsOn: 1,
+        collapsedTo: new Date(2026, 11, 2),
+      }),
+    ).toEqual({ start: new Date(2026, 10, 30), end: new Date(2026, 11, 7) });
+  });
+
+  it('spans a run of weeks from the week holding the 1st', () => {
+    expect(
+      calendarVisibleRange({
+        view: 'month',
+        activeDate: new Date(2026, 11, 10),
+        weekStartsOn: 1,
+        weeks: 8,
+      }),
+    ).toEqual({ start: new Date(2026, 10, 30), end: new Date(2027, 0, 25) });
+  });
+
+  it('spans only the week holding the collapse date while a run is collapsed', () => {
+    expect(
+      calendarVisibleRange({
+        view: 'month',
+        activeDate: new Date(2026, 11, 10),
+        weekStartsOn: 1,
+        weeks: 8,
         collapsedTo: new Date(2026, 11, 2),
       }),
     ).toEqual({ start: new Date(2026, 10, 30), end: new Date(2026, 11, 7) });

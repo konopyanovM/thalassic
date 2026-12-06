@@ -48,12 +48,12 @@ import {
   startOfWeek,
 } from 'date-fns';
 import { DragMotion, DragMotionSurface, drawnTranslation } from '../../abstract/drag-motion';
-import { LOCALE_CONFIG, localeFormatOptions } from '../../abstract/locale';
+import { LOCALE_CONFIG, localeFormatOptions, skeletonFormat } from '../../abstract/locale';
 import { whenAnimationsFinish } from '../../abstract/overlay';
 import { NOW_REFRESH_INTERVAL_MS } from '../../constants';
 import { createDaySignal, createNowSignal, rotateWeekDays } from '../../utils';
 import { RippleDirective } from '../ripple';
-import { assignWeekLanes, WeekEventSegment } from './assign-week-lanes';
+import { assignWeekLanes } from './assign-week-lanes';
 import { buildMonthDragPlan, MonthDragPlan } from './build-month-drag-plan';
 import { buildMonthScrollPlan } from './build-month-scroll-plan';
 import { buildMonthWindow, MonthWindow } from './build-month-window';
@@ -62,6 +62,7 @@ import { CalendarEventItem } from './calendar-event';
 import { fitLanes } from './fit-lanes';
 import { isDayAvailable } from './is-day-available';
 import {
+  DAY_NAME_OPTIONS,
   DAY_NUMBER_FORMAT,
   DAYS_PER_WEEK,
   MAX_DAY_MARKERS,
@@ -72,6 +73,7 @@ import {
   MONTH_FOLDING_CLASS,
   MONTH_GRID_OFFSET_PROPERTY,
   MONTH_GRID_ROW_HEIGHT_PROPERTY,
+  MONTH_START_LABEL_OPTIONS,
   NO_PEEK_WEEKS,
   SWIPE_POINTER_TYPES,
 } from './calendar.constants';
@@ -83,7 +85,6 @@ import {
   CalendarEventContext,
   calendarPageStep,
   CalendarPeekWeeks,
-  calendarOutsideDays,
 } from './calendar.types';
 
 /** A dot marking one of a day's events in the dense layout, tinted by that event's color. */
@@ -100,8 +101,16 @@ interface MonthDay {
   inCurrentMonth: boolean;
   /** Drawn set back from the month's own days, as a day of a neighbouring month. */
   isOutside: boolean;
-  /** A cell of a hidden outside day: it holds a place in the week and draws nothing. */
-  isBlank: boolean;
+  /**
+   * The short name of the month a run of weeks enters on this day, drawn above the number of
+   * each month's 1st; null for every other day and outside a run.
+   */
+  monthLabel: string | null;
+  /**
+   * The day's full date, which names it to assistive technology in a run of weeks, where the
+   * number alone could belong to either of two months; null outside a run.
+   */
+  dateLabel: string | null;
   isToday: boolean;
   isSelected: boolean;
   /** Outside `minDate` or turned away by `dateFilter`: drawn and announced, never picked. */
@@ -218,6 +227,7 @@ interface MonthFold {
     '[class.tls-calendar-month-view--square]': 'squareCells()',
     '[class.tls-calendar-month-view--fit]': 'fitHeight()',
     '[class.tls-calendar-month-view--peek]': 'peeks()',
+    '[class.tls-calendar-month-view--run]': 'weeks() !== null',
     '[style.--tls-calendar-peek-weeks-before]': 'peekWeeks().before',
     '[style.--tls-calendar-peek-weeks-after]': 'peekWeeks().after',
     '[style.--tls-calendar-week-rows]': 'restingWindow().weekCount',
@@ -254,18 +264,19 @@ export class CalendarMonthView {
   public readonly peekWeeks: InputSignal<CalendarPeekWeeks> =
     input<CalendarPeekWeeks>(NO_PEEK_WEEKS);
   /**
-   * Whether the days of the neighbouring months are drawn. Hidden, their cells are blank and
-   * inert, and the grid spans only the weeks holding the month.
-   * A change of month swaps the grid in place instead of scrolling it.
-   */
-  public readonly outsideDays: InputSignal<calendarOutsideDays> =
-    input<calendarOutsideDays>('show');
-  /**
-   * The day whose week row the grid collapses to, drawing all seven of its days whatever
-   * `outsideDays` says; the whole month while null. The month folds down to the row, and back
-   * out of it, at the full motion level, and swaps at once below it.
+   * The day whose week row the grid collapses to, drawing all seven of its days whichever
+   * month they belong to; the whole month, or the run of `weeks`, while null. The grid folds
+   * down to the row, and back out of it, at the full motion level, and swaps at once below it.
+   * In a run, `activeDate` anchors the run and the built-in title names its month.
    */
   public readonly collapsedTo: InputSignal<Date | null> = input<Date | null>(null);
+  /**
+   * Week rows drawn as one continuous run from the week holding the 1st of `activeDate`'s month,
+   * in place of the month's own window and its peek weeks; the month's own window while null.
+   * No day of a run is drawn as outside its month, each month's 1st names its month, and a change
+   * of `activeDate` swaps the run in place.
+   */
+  public readonly weeks: InputSignal<number | null> = input<number | null>(null);
   public readonly eventTemplate = input<TemplateRef<CalendarEventContext> | undefined>(undefined);
   /** Replaces what a day cell renders, leaving the cell's own semantics and chrome in place. */
   public readonly dayTemplate = input<TemplateRef<CalendarDayContext> | undefined>(undefined);
@@ -310,6 +321,13 @@ export class CalendarMonthView {
   });
 
   private readonly _dateOptions = localeFormatOptions(this._locale);
+  /** Writes the month's name a month's 1st carries in a run of weeks. */
+  private readonly _monthStartFormat = skeletonFormat(
+    MONTH_START_LABEL_OPTIONS,
+    this._locale.dateFns,
+  );
+  /** Writes the full date that names a day of a run of weeks. */
+  private readonly _dayNameFormat = skeletonFormat(DAY_NAME_OPTIONS, this._locale.dateFns);
   /** Today, so the today highlight moves across midnight and the grid rebuilds only then. */
   private readonly _today = createDaySignal(createNowSignal(NOW_REFRESH_INTERVAL_MS));
 
@@ -369,9 +387,9 @@ export class CalendarMonthView {
   private _laidOut: MonthLayout | null = null;
 
   // Computed
-  /** The month's whole window: its weeks plus its peek weeks. */
+  /** The month's whole window: its weeks plus its peek weeks, or the run of weeks in their place. */
   protected readonly gridWindow: Signal<MonthWindow> = computed(() =>
-    buildMonthWindow(this.activeDate(), this.weekStartsOn(), this.peekWeeks(), this.outsideDays()),
+    buildMonthWindow(this.activeDate(), this.weekStartsOn(), this.peekWeeks(), this.weeks()),
   );
 
   /** The week rows the grid holds at rest: the month's window, or the one week it collapses to. */
@@ -384,11 +402,17 @@ export class CalendarMonthView {
 
   /**
    * Whether the peek weeks fade. Only the whole month at rest has them at its edges; the fade is
-   * laid over the viewport, which a fold resizes, so it would cut into the rows mid-fold.
+   * laid over the viewport, which a fold resizes, so it would cut into the rows mid-fold. A run
+   * of weeks draws none.
    */
   protected readonly peeks: Signal<boolean> = computed(() => {
     const { before, after } = this.peekWeeks();
-    return before + after > 0 && this.collapsedTo() === null && this._fold() === null;
+    return (
+      before + after > 0 &&
+      this.weeks() === null &&
+      this.collapsedTo() === null &&
+      this._fold() === null
+    );
   });
 
   /** Bars a day shows before counting the rest as "+N more". */
@@ -404,7 +428,8 @@ export class CalendarMonthView {
     rotateWeekDays(this.weekDays(), this.weekStartsOn()),
   );
 
-  protected readonly weeks: Signal<MonthWeek[]> = computed(() => {
+  /** The week rows the grid renders, each with its day cells and the event bars across them. */
+  protected readonly renderedWeeks: Signal<MonthWeek[]> = computed(() => {
     const activeDate = this.activeDate();
     const maxLanes = this.lanes();
     const events = this.events();
@@ -413,8 +438,9 @@ export class CalendarMonthView {
     const markersLabel = this.markersLabel();
     const minDate = this.minDate();
     const dateFilter = this.dateFilter();
-    const hideOutsideDays = this.outsideDays() === 'hide';
     const collapsedWeek = this._collapsedWeek();
+    // A run of weeks has no one month on screen, so none of its days is outside it.
+    const isRun = this.weeks() !== null;
 
     // A window of fixed length keeps the grid height from reflowing between months. While a
     // navigation scroll plays, the window widens to the union of the outgoing and incoming
@@ -434,13 +460,7 @@ export class CalendarMonthView {
       const weekDays = days.slice(index, index + DAYS_PER_WEEK);
       // The week the grid collapses to stands for itself: all seven days, drawn alike.
       const isCollapsedWeek = collapsedWeek !== null && isSameDay(weekDays[0], collapsedWeek);
-      const blankColumns = weekDays.map(
-        date => hideOutsideDays && !isCollapsedWeek && !isSameMonth(date, activeDate),
-      );
-      const segments = this._clipToDrawnColumns(
-        assignWeekLanes(weekDays, events),
-        blankColumns,
-      );
+      const segments = assignWeekLanes(weekDays, events);
 
       const hiddenPerColumn = new Array<number>(weekDays.length).fill(0);
       // Segments already carry each event clipped to the columns it covers, so bucketing them
@@ -472,18 +492,16 @@ export class CalendarMonthView {
         );
         const dayNumber = format(date, DAY_NUMBER_FORMAT, this._dateOptions);
         const inCurrentMonth = isSameMonth(date, activeDate);
-        // A blank cell is disabled and marked neither today nor selected, so it can neither be
-        // picked nor selected whatever dates the calendar holds.
-        const isBlank = blankColumns[column];
-        const isToday = !isBlank && isSameDay(date, today);
-        const isSelected = !isBlank && selectedDate !== null && isSameDay(date, selectedDate);
-        const isDisabled = isBlank || !isDayAvailable(date, minDate, dateFilter);
+        const isToday = isSameDay(date, today);
+        const isSelected = selectedDate !== null && isSameDay(date, selectedDate);
+        const isDisabled = !isDayAvailable(date, minDate, dateFilter);
         return {
           date,
           dayNumber,
           inCurrentMonth,
-          isOutside: !inCurrentMonth && !isBlank && !isCollapsedWeek,
-          isBlank,
+          isOutside: !inCurrentMonth && !isCollapsedWeek && !isRun,
+          monthLabel: isRun && date.getDate() === 1 ? this._monthStartFormat.format(date) : null,
+          dateLabel: isRun ? this._dayNameFormat.format(date) : null,
           isToday,
           isSelected,
           isDisabled,
@@ -587,12 +605,16 @@ export class CalendarMonthView {
   // Public methods
   /**
    * Moves focus to the cell of `date` through the grid's roving focus, so the grid's single tab
-   * stop follows it. A day the grid does not draw, or one drawn as a blank cell, is left alone.
+   * stop follows it. A day the grid does not draw focuses the grid's current cell, the one its
+   * roving tab stop points at (the first enabled cell when none does), so focus a caller is
+   * handing back never falls to the document body.
    */
   public focusDate(date: Date): void {
-    const dayCell = this._dayCells().find(
-      candidate => !candidate.cellBlank() && isSameDay(candidate.cellDate(), date),
-    );
+    const dayCells = this._dayCells();
+    const dayCell =
+      dayCells.find(candidate => isSameDay(candidate.cellDate(), date)) ??
+      dayCells.find(candidate => candidate.gridCell.active()) ??
+      dayCells.find(candidate => !candidate.gridCell.disabled());
     if (!dayCell) return;
 
     dayCell.gridCell.element.focus();
@@ -617,30 +639,6 @@ export class CalendarMonthView {
 
   // Private methods
   /**
-   * Trims each bar to the columns that are drawn, so none runs into a blank cell, and drops the
-   * bars that fall wholly on blank ones. A bar cut short continues past the edge it was cut at.
-   * Lanes are kept as packed: narrowing a bar never makes it collide with another.
-   */
-  private _clipToDrawnColumns(
-    segments: WeekEventSegment[],
-    blankColumns: boolean[],
-  ): WeekEventSegment[] {
-    const firstDrawn = blankColumns.indexOf(false);
-    const lastDrawn = blankColumns.lastIndexOf(false);
-    if (firstDrawn === 0 && lastDrawn === blankColumns.length - 1) return segments;
-
-    return segments
-      .filter(segment => segment.endColumn >= firstDrawn && segment.startColumn <= lastDrawn)
-      .map(segment => ({
-        ...segment,
-        startColumn: Math.max(segment.startColumn, firstDrawn),
-        endColumn: Math.min(segment.endColumn, lastDrawn),
-        continuesBefore: segment.continuesBefore || segment.startColumn < firstDrawn,
-        continuesAfter: segment.continuesAfter || segment.endColumn > lastDrawn,
-      }));
-  }
-
-  /**
    * Slides the grid from `from`'s window to `to`'s: the union of both windows renders at once,
    * pinned to the resting row height, and the grid settles from the outgoing offset to the
    * incoming one. Rows the windows share keep their DOM identity, so their cells cross-fade
@@ -658,12 +656,10 @@ export class CalendarMonthView {
     this._drag = null;
     this._endFold();
 
-    // Months that hide their outside days differ in row count and draw the neighbouring
-    // months' days in the edge weeks blank, so there is no continuous run of rows to travel
-    // through, and a grid collapsed to one week shows no month to travel between: either way
-    // the grid swaps in place.
+    // A grid collapsed to one week, or drawing a run of weeks, shows no one month to travel
+    // between, so it swaps in place.
     const plan =
-      this.outsideDays() === 'hide' || this.collapsedTo() !== null
+      this.collapsedTo() !== null || this.weeks() !== null
         ? null
         : buildMonthScrollPlan(from, to, this.weekStartsOn(), this.peekWeeks());
     // Settled at once whether or not this navigation scrolls, so the grid is measured at rest
@@ -699,6 +695,9 @@ export class CalendarMonthView {
    * caught where it is drawn rather than snapped to its destination first.
    */
   private _onDragStart(event: PanEvent): void {
+    // A collapsed week or a run of weeks shows no month to page between.
+    if (this.weeks() !== null || this.collapsedTo() !== null) return;
+
     // An unfold still playing lands at once; the drag takes the whole month from there.
     this._endFold();
     const caught = this._catchMotion();
@@ -1144,13 +1143,15 @@ export class CalendarMonthView {
     if (!this.fitHeight() || !first) return;
 
     const bars = first.nativeElement;
-    // The dense layout does not lay the bars out; they hold no room to measure.
-    if (bars.clientHeight === 0) {
+    const style = getComputedStyle(bars);
+    // The dense layout does not lay the bars out; they hold no room to measure. Read from the
+    // display rather than from a height of zero, which a fitted row at its floor also has: its
+    // room fits no lane, and every bar then counts toward "+N more".
+    if (style.display === 'none') {
       this._fittingLanes.set(null);
       return;
     }
 
-    const style = getComputedStyle(bars);
     this._fittingLanes.set(
       fitLanes(bars.clientHeight, parseFloat(style.gridAutoRows), parseFloat(style.rowGap)),
     );
