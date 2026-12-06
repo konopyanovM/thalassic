@@ -5,7 +5,13 @@ import { Tab } from './tab/tab';
 import { Tabs } from './tabs';
 import { DEFAULT_TABS_CONFIG } from './tabs.config';
 import { TABS_CONFIG } from './tabs.token';
-import { tabsHeaderAlign, tabsItemsAlign, tabsOrientation, tabsVariant } from './tabs.types';
+import {
+  tabsHeaderAlign,
+  tabsHeaderPosition,
+  tabsItemsAlign,
+  tabsOrientation,
+  tabsVariant,
+} from './tabs.types';
 
 @Component({
   imports: [Tabs, Tab],
@@ -236,7 +242,7 @@ describe('Tabs selection mark', () => {
 @Component({
   imports: [Tabs, Tab],
   template: `
-    <tls-tabs [stickyHeader]="stickyHeader()">
+    <tls-tabs [stickyHeader]="stickyHeader()" [headerPosition]="headerPosition()">
       <tls-tab value="tab-1" label="Tab 1">Content 1</tls-tab>
       <tls-tab value="tab-2" label="Tab 2">Content 2</tls-tab>
     </tls-tabs>
@@ -244,6 +250,7 @@ describe('Tabs selection mark', () => {
 })
 class StickyTestHostComponent {
   readonly stickyHeader = signal(true);
+  readonly headerPosition = signal<tabsHeaderPosition>('start');
 }
 
 // A header held at the top of the scroller has left the tabs' own top edge
@@ -343,6 +350,33 @@ describe('Tabs sticky header', () => {
 
     placeHeader(0);
     document.dispatchEvent(new Event('scroll'));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await fixture.whenStable();
+
+    expect(host.classList).not.toContain('tls-tabs--header-stuck');
+  });
+
+  it('should hold no strip that runs after its content, which has no top edge to hold', async () => {
+    fixture.componentInstance.headerPosition.set('end');
+    await fixture.whenStable();
+    // A strip after the content sits below the tabs' top edge even at rest.
+    placeHeader(400);
+    await settleScroll();
+
+    expect(host.classList).not.toContain('tls-tabs--sticky-header');
+    expect(host.classList).not.toContain('tls-tabs--header-stuck');
+
+    await chooseSecondTab();
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('should read the header again when the window is resized', async () => {
+    placeHeader(400);
+    await settleScroll();
+    placeHeader(0);
+
+    window.dispatchEvent(new Event('resize'));
     await new Promise(resolve => requestAnimationFrame(resolve));
     await fixture.whenStable();
 

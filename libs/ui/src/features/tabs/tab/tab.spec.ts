@@ -125,3 +125,35 @@ describe('Tab lazy content', () => {
     expect(fixture.nativeElement.textContent).toContain('Probe');
   });
 });
+
+@Component({
+  imports: [Tabs, Tab, TabContentDirective],
+  template: `
+    <tls-tabs>
+      <tls-tab value="outer" label="Outer">
+        Outer content
+        <tls-tabs>
+          <tls-tab value="inner" label="Inner">
+            <ng-template tlsTabContent>Inner content</ng-template>
+          </tls-tab>
+        </tls-tabs>
+      </tls-tab>
+    </tls-tabs>
+  `,
+})
+class NestedTabsHostComponent {}
+
+// A tab takes a lazy template only from its own content, never from a tab
+// nested inside it.
+describe('Tab nested lazy content', () => {
+  it('should keep its own content when a nested tab gives a lazy template', async () => {
+    await TestBed.configureTestingModule({
+      imports: [NestedTabsHostComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(NestedTabsHostComponent);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Outer content');
+  });
+});

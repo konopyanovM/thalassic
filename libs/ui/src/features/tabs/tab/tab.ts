@@ -43,8 +43,11 @@ export class Tab {
   });
 
   /** Content given as a template, created only once its panel is shown. */
-  private readonly _lazyContent: Signal<TabContentDirective | undefined> =
-    contentChild(TabContentDirective);
+  private readonly _lazyContent: Signal<TabContentDirective | undefined> = contentChild(
+    TabContentDirective,
+    // Its own content only: a tab nested inside keeps the template it is given.
+    { descendants: false },
+  );
   /** Content projected into the tab, wrapped in a template of its own. */
   private readonly _projectedContent: Signal<TemplateRef<unknown>> =
     viewChild.required<TemplateRef<unknown>>('tabContent');

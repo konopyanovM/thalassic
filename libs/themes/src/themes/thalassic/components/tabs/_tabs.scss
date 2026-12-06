@@ -39,7 +39,7 @@
       top: var(--tls-tabs-sticky-top);
       z-index: 1;
 
-      transition: box-shadow var(--motion-fast);
+      transition: box-shadow var(--motion-fast) var(--motion-ease-in-out);
     }
 
     // The panel keeps its content's stacking to itself, so a control lifted

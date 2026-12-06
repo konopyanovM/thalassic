@@ -89,7 +89,9 @@ export class Tabs {
    * `--tls-tabs-sticky-top`, while the panel beneath it scrolls by, lifted off
    * it by `--tls-tabs-stuck-shadow` for as long as it is held. A tab chosen
    * while the strip is held there brings the tabs back up to it, so the panel
-   * newly shown opens at its start rather than part way down.
+   * newly shown opens at its start rather than part way down. A horizontal
+   * strip that runs after its content (`headerPosition: 'end'`) has no top
+   * edge to be held at, and is left in place.
    */
   public readonly stickyHeader: InputSignalWithTransform<boolean, unknown> = input<
     boolean,
@@ -132,8 +134,8 @@ export class Tabs {
     array.push(`${className}--${this.orientation()}`);
     array.push(`${className}--header-${this.headerPosition()}`);
 
-    if (this.stickyHeader()) array.push(`${className}--sticky-header`);
-    if (this.stickyHeader() && this.isHeaderStuck()) array.push(`${className}--header-stuck`);
+    if (this._holdsHeader()) array.push(`${className}--sticky-header`);
+    if (this._holdsHeader() && this.isHeaderStuck()) array.push(`${className}--header-stuck`);
 
     return array;
   });
@@ -171,6 +173,16 @@ export class Tabs {
     return item ? item.nativeElement : null;
   });
 
+  /**
+   * Whether the header is held at the top of the scroller: asked for, and on
+   * a strip that leads its content or runs beside it.
+   */
+  private readonly _holdsHeader = computed(
+    () =>
+      this.stickyHeader() &&
+      !(this.orientation() === 'horizontal' && this.headerPosition() === 'end'),
+  );
+
   // Constructor
   constructor() {
     slidingIndicator({
@@ -183,7 +195,7 @@ export class Tabs {
     });
 
     afterRenderEffect(onCleanup => {
-      if (!this.stickyHeader()) return;
+      if (!this._holdsHeader()) return;
 
       const view = this._document.defaultView;
       if (!view) return;
@@ -199,11 +211,14 @@ export class Tabs {
       };
 
       // A scroll event does not bubble, but is captured at the document: the
-      // scroller the tabs sit in, whichever it is, reports there.
+      // scroller the tabs sit in, whichever it is, reports there. A resized
+      // window moves the header as surely as a scroll, without one.
       this._document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+      view.addEventListener('resize', onScroll, { passive: true });
       measure();
       onCleanup(() => {
         this._document.removeEventListener('scroll', onScroll, { capture: true });
+        view.removeEventListener('resize', onScroll);
         if (frame !== 0) view.cancelAnimationFrame(frame);
       });
     });
@@ -256,7 +271,7 @@ export class Tabs {
    * which for a moment cuts the tabs short and releases the header.
    */
   protected choose(value: tabValue | undefined): void {
-    const shouldReturnToTop = this.stickyHeader() && this.isHeaderStuck();
+    const shouldReturnToTop = this._holdsHeader() && this.isHeaderStuck();
     this.selected.set(value);
     if (!shouldReturnToTop) return;
 
