@@ -145,10 +145,10 @@ export const CollapsedToWeek: Story = {
 
 /**
  * A run of weeks: the grid draws as many week rows as `weeks` asks for from the week holding the
- * 1st, and the next month carries on in the same rows, so a week the two share is drawn once and
- * no day is set back. Each month's 1st carries its month's short name. Here the run fills a host
- * of fixed height, its rows sharing it; pick a day to fold the run down to its week, and use the
- * button to unfold it.
+ * 1st, and the next month carries on in the same rows, so a week the two share is drawn once;
+ * days outside the month on screen are set back. Each month's 1st carries its month's short name.
+ * Here the run fills a host of fixed height, its rows sharing it; pick a day to fold the run down
+ * to its week, and use the button to unfold it.
  */
 export const RunOfWeeks: Story = {
   args: { weeks: 8 },

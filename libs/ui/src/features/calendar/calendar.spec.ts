@@ -985,8 +985,17 @@ describe('Calendar run of weeks', () => {
       }
     });
 
-    it('draws no day as outside its month in a run', () => {
-      expect(element().querySelector('.tls-calendar-month-view__day--outside')).toBeNull();
+    it('sets back the days outside the month a run starts from', () => {
+      const isOutside = (date: Date): boolean =>
+        queryCellOf(date).classList.contains('tls-calendar-month-view__day--outside');
+
+      expect(isOutside(new Date(2026, 10, 30))).toBe(true);
+      expect(isOutside(new Date(2026, 11, 1))).toBe(false);
+      expect(isOutside(new Date(2026, 11, 31))).toBe(false);
+      expect(isOutside(new Date(2027, 0, 1))).toBe(true);
+      expect(isOutside(new Date(2027, 0, 24))).toBe(true);
+      // 30 Nov, and 1–24 Jan.
+      expect(element().querySelectorAll('.tls-calendar-month-view__day--outside').length).toBe(25);
     });
 
     it("labels each month's 1st with its short name", () => {

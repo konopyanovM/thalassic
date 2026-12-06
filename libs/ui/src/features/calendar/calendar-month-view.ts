@@ -273,8 +273,9 @@ export class CalendarMonthView {
   /**
    * Week rows drawn as one continuous run from the week holding the 1st of `activeDate`'s month,
    * in place of the month's own window and its peek weeks; the month's own window while null.
-   * No day of a run is drawn as outside its month, each month's 1st names its month, and a change
-   * of `activeDate` scrolls to the run of the month it moves to, as a month grid does.
+   * Days outside `activeDate`'s month are set back as a month grid sets back its outside days,
+   * each month's 1st names its month, and a change of `activeDate` scrolls to the run of the
+   * month it moves to, as a month grid does.
    */
   public readonly weeks: InputSignal<number | null> = input<number | null>(null);
   public readonly eventTemplate = input<TemplateRef<CalendarEventContext> | undefined>(undefined);
@@ -499,7 +500,7 @@ export class CalendarMonthView {
           date,
           dayNumber,
           inCurrentMonth,
-          isOutside: !inCurrentMonth && !isCollapsedWeek && !isRun,
+          isOutside: !inCurrentMonth && !isCollapsedWeek,
           monthLabel: isRun && date.getDate() === 1 ? this._monthStartFormat.format(date) : null,
           dateLabel: isRun ? this._dayNameFormat.format(date) : null,
           isToday,

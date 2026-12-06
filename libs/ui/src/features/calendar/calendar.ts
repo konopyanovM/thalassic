@@ -188,8 +188,9 @@ export class Calendar {
    * Draws the month grid as one continuous run of this many week rows, from the week holding
    * the 1st of `activeDate`'s month, in place of the month's own six rows and its peek weeks —
    * for a grid sized to the room it is given rather than to one month. The month that follows
-   * carries on in the same rows, so a week the two share is drawn once; no day is set back as
-   * outside the month, each month's 1st carries its month's short name above its number, and
+   * carries on in the same rows, so a week the two share is drawn once; days outside
+   * `activeDate`'s month are set back as the month grid sets back its outside days, so the month
+   * the title names stands out, each month's 1st carries its short name above its number, and
    * every day is named to assistive technology by its full date. A `dayTemplate` replaces both
    * of those along with the rest of the cell's contents, so a template drawn in a run names its
    * own days. A count that is no whole number of at least one week settles on one that is. Null —
