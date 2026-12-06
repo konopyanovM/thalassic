@@ -80,4 +80,27 @@ describe('buildMonthScrollPlan', () => {
       toRow: 5,
     });
   });
+
+  it('scrolls between two runs of weeks', () => {
+    // December's run opens Mon Nov 30 and January's Mon Dec 28, four rows further down.
+    const plan = buildMonthScrollPlan(
+      new Date(2026, 11, 10),
+      new Date(2027, 0, 10),
+      MONDAY,
+      peek(0),
+      8,
+    );
+    expect(plan).toEqual({
+      unionStart: new Date(2026, 10, 30),
+      weekCount: 12, // 4 + the run's own 8
+      fromRow: 0,
+      toRow: 4,
+    });
+  });
+
+  it('returns null for two dates that open the same run', () => {
+    expect(
+      buildMonthScrollPlan(new Date(2026, 11, 3), new Date(2026, 11, 28), MONDAY, peek(0), 8),
+    ).toBeNull();
+  });
 });

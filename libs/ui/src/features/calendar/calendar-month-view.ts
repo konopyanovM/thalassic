@@ -274,7 +274,7 @@ export class CalendarMonthView {
    * Week rows drawn as one continuous run from the week holding the 1st of `activeDate`'s month,
    * in place of the month's own window and its peek weeks; the month's own window while null.
    * No day of a run is drawn as outside its month, each month's 1st names its month, and a change
-   * of `activeDate` swaps the run in place.
+   * of `activeDate` scrolls to the run of the month it moves to, as a month grid does.
    */
   public readonly weeks: InputSignal<number | null> = input<number | null>(null);
   public readonly eventTemplate = input<TemplateRef<CalendarEventContext> | undefined>(undefined);
@@ -656,12 +656,11 @@ export class CalendarMonthView {
     this._drag = null;
     this._endFold();
 
-    // A grid collapsed to one week, or drawing a run of weeks, shows no one month to travel
-    // between, so it swaps in place.
+    // A grid collapsed to one week shows no month to travel between, so it swaps in place.
     const plan =
-      this.collapsedTo() !== null || this.weeks() !== null
+      this.collapsedTo() !== null
         ? null
-        : buildMonthScrollPlan(from, to, this.weekStartsOn(), this.peekWeeks());
+        : buildMonthScrollPlan(from, to, this.weekStartsOn(), this.peekWeeks(), this.weeks());
     // Settled at once whether or not this navigation scrolls, so the grid is measured at rest
     // and a far jump is never left showing the window of the scroll before it.
     if (this._widenedWindow()) this._collapse();
@@ -695,8 +694,8 @@ export class CalendarMonthView {
    * caught where it is drawn rather than snapped to its destination first.
    */
   private _onDragStart(event: PanEvent): void {
-    // A collapsed week or a run of weeks shows no month to page between.
-    if (this.weeks() !== null || this.collapsedTo() !== null) return;
+    // A collapsed week shows no month to page between.
+    if (this.collapsedTo() !== null) return;
 
     // An unfold still playing lands at once; the drag takes the whole month from there.
     this._endFold();
@@ -704,7 +703,12 @@ export class CalendarMonthView {
     const rowHeight = this._measureRowHeight();
     if (rowHeight === null) return;
 
-    const plan = buildMonthDragPlan(this.activeDate(), this.weekStartsOn(), this.peekWeeks());
+    const plan = buildMonthDragPlan(
+      this.activeDate(),
+      this.weekStartsOn(),
+      this.peekWeeks(),
+      this.weeks(),
+    );
     let origin = 0;
     if (caught) {
       // The caught grid rendered another window; the same rows sit this many further down in

@@ -56,7 +56,7 @@
 @switch (view()) {
   @case ('month') {
     <tls-calendar-month-view
-      [paging]="swipeNavigation() && collapsedTo() === null && weeks() === null"
+      [paging]="swipeNavigation() && collapsedTo() === null"
       [canPageBack]="canGoPrevious()"
       (page)="onPage($event)"
       [activeDate]="activeDate()"

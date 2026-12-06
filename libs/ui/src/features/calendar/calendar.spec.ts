@@ -1031,19 +1031,16 @@ describe('Calendar run of weeks', () => {
       expect(ranges.at(-1)).toEqual({ start: new Date(2026, 10, 30), end: new Date(2027, 0, 25) });
     });
 
-    it('takes no paging drag in a run', async () => {
+    it('pages a run by a drag', async () => {
       const pan = fixture.debugElement
         .query(By.directive(CalendarMonthView))
         .injector.get(PanDirective);
-      fixture.componentRef.setInput('weeks', null);
+      expect(pan.tlsPan()).toBe(false);
+
       fixture.componentRef.setInput('swipeNavigation', true);
       await fixture.whenStable();
+
       expect(pan.tlsPan()).toBe(true);
-
-      fixture.componentRef.setInput('weeks', 8);
-      await fixture.whenStable();
-
-      expect(pan.tlsPan()).toBe(false);
     });
   });
 
@@ -1090,7 +1087,7 @@ describe('Calendar run of weeks', () => {
       vi.restoreAllMocks();
     });
 
-    it('swaps the run in place when the month changes', async () => {
+    it('scrolls the run to the next month', async () => {
       await createCalendar();
       const classes = new Set<string>();
       const observer = new MutationObserver(() =>
@@ -1104,8 +1101,7 @@ describe('Calendar run of weeks', () => {
       await fixture.whenStable();
       observer.disconnect();
 
-      expect(classes.has('tls-calendar-month-view__grid--dragging')).toBe(false);
-      expect(classes.has('tls-calendar-month-view__grid--settling')).toBe(false);
+      expect(classes.has('tls-calendar-month-view__grid--settling')).toBe(true);
       expect(dayNumber(queryDayCells()[0])).toBe('28');
     });
 
@@ -1633,7 +1629,7 @@ describe('CalendarMonthView paging guard', () => {
       () => ({ top: 0, bottom: 640, height: 640, left: 0, right: 700, width: 700 }) as DOMRect;
   });
 
-  it('takes no paging drag over a run of weeks', async () => {
+  it('takes a paging drag over a run of weeks', async () => {
     const day = element().querySelector('.tls-calendar-month-view__day') as HTMLElement;
     day.dispatchEvent(createPointerEvent('pointerdown', 300, 0));
     document.dispatchEvent(createPointerEvent('pointermove', 280, 100));
@@ -1641,8 +1637,7 @@ describe('CalendarMonthView paging guard', () => {
     await fixture.whenStable();
 
     const grid = element().querySelector('.tls-calendar-month-view__grid') as HTMLElement;
-    expect(grid.classList).not.toContain('tls-calendar-month-view__grid--dragging');
-    expect(element().querySelectorAll('.tls-calendar-month-view__week').length).toBe(8);
+    expect(grid.classList).toContain('tls-calendar-month-view__grid--dragging');
     document.dispatchEvent(createPointerEvent('pointerup', 240, 300));
   });
 });

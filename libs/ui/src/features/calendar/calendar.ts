@@ -195,9 +195,10 @@ export class Calendar {
    * own days. A count that is no whole number of at least one week settles on one that is. Null —
    * the default — draws the month's own window.
    *
-   * While set, `rangeChange` reports the run, `swipeNavigation` has no effect, and a change of
-   * `activeDate` swaps the run in place. `collapsedTo` folds the run down to the row holding its
-   * day, and back out to the run. With `fitHeight` on, the rows share the host's height.
+   * While set, `rangeChange` reports the run, a change of `activeDate` scrolls to the run of the
+   * month it moves to, and `swipeNavigation` pages between the months' runs. `collapsedTo` folds
+   * the run down to the row holding its day, and back out to the run. With `fitHeight` on, the
+   * rows share the host's height.
    */
   public readonly weeks: InputSignal<number | null> = input<number | null>(null);
   /** Accessible name forwarded to the active view's grid. */
